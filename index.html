@@ -124,6 +124,8 @@ h3{font-size:15px;font-weight:800;margin-bottom:6px}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 #drop{position:fixed;inset:14px;border:4px dashed var(--ink);border-radius:26px;display:none;place-items:center;font-size:28px;font-weight:900;background:rgba(230,229,250,.72);pointer-events:none;z-index:4}
 body.dropping #drop{display:grid}
+.score,.tools,#pads{transition:opacity .08s}
+body.cut .score,body.cut .tools,body.cut #pads{opacity:0}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 </head>
@@ -166,6 +168,7 @@ body.dropping #drop{display:grid}
     <div class="opt"><span id="padL">Nút cảm ứng</span><div class="seg" id="padMode" role="group" aria-labelledby="padL"><button data-v="auto">Tự động</button><button data-v="touch">Hiện</button><button data-v="keys">Ẩn</button></div></div>
     <label class="opt">Rung màn hình khi đấm<input type="checkbox" id="optShake"></label>
     <label class="opt">Chữ BỐP, BINH, HỰ<input type="checkbox" id="optWords"></label>
+    <label class="opt">Cảnh anime trước cú K.O<input type="checkbox" id="optCut"></label>
   </section>
 </dialog>
 
@@ -205,7 +208,7 @@ const KINDS={
   upper:   {out:.16,back:.27,V:4.8,ang:.10,y:.0, tone:.78},
   body:    {out:.125,back:.22,V:4.2,ang:.5,y:-.62,tone:.7}
 };
-const opts=Object.assign({sound:true,shake:!REDUCED,words:true,pads:'auto'},store.get('opts',{}));
+const opts=Object.assign({sound:true,shake:!REDUCED,words:true,cut:!REDUCED,pads:'auto'},store.get('opts',{}));
 const defaults=()=>Object.fromEntries(ACTIONS.map(a=>[a.id,a.key]));
 const binds=Object.assign(defaults(),store.get('binds',{}));
 
@@ -304,11 +307,11 @@ out vec3 vW,vN,vT,vB,vL;
 void main(){ // mỗi mảnh bay và xoay quanh tâm riêng (aC.xyz), hạt ngẫu nhiên aC.w
   vec3 r=fract(sin(vec3(aC.w*12.99,aC.w*78.23,aC.w*37.72))*43758.55)*2.-1., rad=normalize(vec3(aC.x,0,aC.z)+1e-3), dh=aC.xyz-uHit;
   float near=exp(-dot(dh,dh)/.45), a=uT*(2.5+5.*abs(r.x))*sign(r.y), c=cos(a), s=sin(a);
-  vec3 v=rad*(1.7+near*1.5+r.y*.5)+vec3(r.x*.9,1.5+r.y*1.3+near*1.1,r.z*.5), k=normalize(r+vec3(.01,0,0));
+  vec3 v=rad*(2.4+near*2.4+r.y*.7)+vec3(r.x*.9,1.5+r.y*1.3+near*1.1,r.z*.5), k=normalize(r+vec3(.01,0,0));
   mat3 R=mat3(c)+(1.-c)*outerProduct(k,k)+s*mat3(0,k.z,-k.y,-k.z,0,k.x,k.y,-k.x,0);
   vec3 t=cross(vec3(0,1,0),aN); t=dot(t,t)<1e-4?vec3(1,0,0):normalize(t); mat3 m=mat3(uM)*R;
   vN=m*aN; vT=m*t; vB=m*cross(aN,t); vL=aP;
-  vec3 w=(uM*vec4(aC.xyz+R*(aP-aC.xyz),1)).xyz+mat3(uM)*v*(1.-exp(-.9*uT))/.9; w.y-=4.6*uT*uT;
+  vec3 w=(uM*vec4(aC.xyz+R*(aP-aC.xyz),1)).xyz+mat3(uM)*v*(1.-exp(-1.3*uT))/1.3; w.y-=4.6*uT*uT;
   vW=w; gl_Position=uVP*vec4(w,1);
 }`;
 const SAND_VS=`#version 300 es
@@ -331,7 +334,7 @@ precision highp float;
 in vec3 aP,aN; in float aA; uniform mat4 uVP,uM; out vec3 vW,vN,vL,vLN; out float vA;
 void main(){vec4 w=uM*vec4(aP,1);vW=w.xyz;vN=mat3(uM)*aN;vL=aP;vLN=aN;vA=aA;gl_Position=uVP*w;}`;
 const OBJ_FS=LIGHT+`
-in vec3 vW,vN,vL,vLN; in float vA; uniform vec3 uCam; uniform int uKind; uniform mat4 uM; uniform sampler2D uGrain;
+in vec3 vW,vN,vL,vLN; in float vA; uniform vec3 uCam; uniform float uAlpha; uniform int uKind; uniform mat4 uM; uniform sampler2D uGrain;
 void main(){
   vec3 n=normalize(vN),v=normalize(uCam-vW),c;
   if(uKind==0){ // găng
@@ -350,12 +353,12 @@ void main(){
   }else{ // kim loại
     c=vec3(.80,.80,.86)*env(reflect(-v,n),.12)*.75+vec3(.05);
   }
-  o=vec4(tone(c),1);
+  o=vec4(tone(c)*uAlpha,uAlpha);
 }`;
 const BG_VS=`#version 300 es
 void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}`;
 const BG_FS=`#version 300 es
-precision highp float; out vec4 o; uniform vec2 uC,uRes; uniform float uRot,uHit,uRage;
+precision highp float; out vec4 o; uniform vec2 uC,uRes; uniform float uRot,uHit,uRage,uWave;
 void main(){
   vec2 d=gl_FragCoord.xy-uC; float r=length(d),m=min(uRes.x,uRes.y),a=atan(d.y,d.x)+uRot;
   float w=sin(a*17.)+.10+uHit*.35; float aa=17./max(r,1.)*1.1;
@@ -363,6 +366,7 @@ void main(){
   vec3 A=mix(vec3(.800,.798,.955),vec3(1.,.66,.60),uRage),B=mix(vec3(.918,.916,.992),vec3(1.,.90,.86),uRage);
   vec3 c=mix(A,B,ray); c=mix(c,B,smoothstep(.55,.0,r/m)*.75);
   c*=1.-.13*smoothstep(.45,1.15,r/m); c=mix(c,vec3(1),uHit*.35*smoothstep(1.,.0,r/m));
+  if(uWave>0.)c=mix(c,vec3(1),smoothstep(.13,.0,abs(r/m-uWave*1.7))*(1.-uWave));
   o=vec4(c,1);
 }`;
 const STAR_VS=`#version 300 es
@@ -374,6 +378,101 @@ void main(){
   float tip=.74+.24*fract(sin(i*12.99+uS.z)*43758.5),d=(r-mix(tip,.50,f))*.72,w=fwidth(r)*1.2;
   vec3 c=mix(vec3(1.,.88,.35),vec3(1),smoothstep(.02,-.02,r-mix(tip,.50,f)*.72));
   c=mix(c,vec3(.106,.09,.188),smoothstep(-w,w,d)); float al=smoothstep(w,-w,d-.045)*uS.w; o=vec4(c*al,al);
+}`;
+/* Cảnh anime cắt ngang trước cú K.O: vẽ hoàn toàn bằng shader. Cảnh 1 là đôi mắt, cảnh 2 là nắm đấm lao vào màn hình */
+const CUT_A=.64,CUT_B=.80,CUT_LEN=CUT_A+CUT_B;
+const CUT_LIB=`#version 300 es
+precision highp float; out vec4 o; uniform vec2 uRes,uBand; uniform float uT;
+float h1(float n){return fract(sin(n*127.1+.7)*43758.5453);}
+float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+1.),f.x),f.y);}
+float fb(vec2 p){return vn(p)*.55+vn(p*2.1+7.)*.29+vn(p*4.3+3.)*.16;}
+mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
+vec3 ramp(float i){
+  vec3 c=mix(vec3(.018,.004,.022),vec3(.30,.0,.05),smoothstep(.02,.26,i));
+  c=mix(c,vec3(.91,.07,.17),smoothstep(.22,.50,i)); c=mix(c,vec3(1.,.46,.48),smoothstep(.56,.80,i)); return mix(c,vec3(1.,.97,.94),smoothstep(.78,.98,i));
+}
+float ink(vec2 p,float n,float r0,float l,float sd){ // gai mực đen đâm vào tâm
+  float a=(atan(p.y,p.x)/6.2831853+.5)*n,k=floor(a),f=abs(fract(a)-.5)*2.; return smoothstep(-.012,.012,length(p)-r0+l*h1(k+sd)*(1.-f));
+}
+const float A=${CUT_A.toFixed(2)},B=${CUT_B.toFixed(2)};
+float sdOf(){return floor(uT*15.)*3.17+1.;}
+float rushOf(){return clamp(((uT-A)/B-.60)/.32,0.,1.);}
+vec2 bandP(){return (gl_FragCoord.xy-vec2(uRes.x*.5,uBand.x))/(uBand.y*2.);}
+float opening(){return 1.-pow(1.-clamp(uT/.12,0.,1.),3.);}
+float band(vec2 p){ float ru=rushOf(); return abs(p.y-p.x*.055)-(.5*opening()+(vn(vec2(p.x*38.,sdOf()))-.5)*.020)*(1.+7.*ru*ru); } // <0 là trong khung
+vec3 sparks(vec2 p,float t){ // tia sáng bắn ra từ tâm
+  float r=length(p),n=74.,ak=(atan(p.y,p.x)/6.2831853+.5)*n,k=floor(ak),pos=fract(h1(k)*9.+t*2.6)*1.5+.30;
+  return vec3(1.,.72,.72)*step(.66,h1(k+31.))*smoothstep(.16,.04,abs(fract(ak)-.5))*smoothstep(pos,pos+.05,r)*smoothstep(pos+.30,pos+.18,r)*.9;
+}
+float white(){return max(smoothstep(.040,.022,abs(uT-A-.01)),max(smoothstep(.93,1.,(uT-A)/B),smoothstep(.80,1.,rushOf())));}
+`;
+const CUT_FS=CUT_LIB+`
+vec3 blaze(vec2 p,float t,float sd){ // nền sau nắm đấm: quầng đỏ bị gai mực đen đâm vào
+  vec2 q=(p+(vec2(h1(sd),h1(sd+5.))-.5)*.03)/(1.+.22*t+.35*rushOf()); float r=length(q*vec2(.82,1.)); vec2 d=q/max(length(q),.001);
+  float I=(.60*exp(-2.6*max(r-.44,0.))+.30*(vn(d*8.+vec2(r*1.3-t*3.,sd))-.5))*(.82+.30*t);
+  I*=1.-ink(q,70.,.98,.60,sd); I*=1.-.92*ink(q,170.,.92,.44,sd+9.); I*=1.-.75*ink(q,240.,.80,.40,sd+21.);
+  return ramp(clamp(I,0.,1.))+sparks(p,t);
+}
+vec3 eyes(vec2 p,float t,float sd,float asp){
+  p*=max(1.,1.42/asp)/(1.+.13*t); p+=(vec2(h1(sd),h1(sd+3.))-.5)*.010; p=rot(-.05)*p; p.y+=.035;
+  float sx=abs(p.x),xx=(sx-.135)/.47,cx=clamp(xx,0.,1.),bow=sin(3.1416*cx);
+  float I=.15+.24*smoothstep(-.7,.9,p.x+.35*p.y)+.12*(fb(p*vec2(3.,6.)+2.)-.5);
+  I*=1.-.80*exp(-pow((sx-.36)/.30,2.)-pow((p.y-.08)/.14,2.));                                   // hốc mắt
+  I+=.20*smoothstep(.055,.0,abs(p.x-.035))*smoothstep(.10,-.20,p.y); I*=1.-.75*smoothstep(.05,.0,abs(p.x+.065))*smoothstep(.16,-.12,p.y); // sống mũi
+  float ha=abs(fract((p.x*.62+p.y)*30.+vn(p*8.+sd)*1.1)-.5)*2.; I*=mix(1.,.30,smoothstep(.08,-.08,ha-.66+I*1.7));                      // gạch bóng
+  float cr=smoothstep(.016,.0,abs(sx-.055-.10*(p.y-.10)))*smoothstep(.09,.13,p.y)*smoothstep(.27,.20,p.y); I*=1.-.9*cr;      // nếp nhăn giữa mày
+  float open=mix(.30,1.,smoothstep(.0,.30,t)), cor=-.058+.150*xx, lo=cor-.052*pow(bow,.75), up=cor+mix(.022,.098,open)*pow(max(bow,0.),.62)*(1.05-.25*xx);
+  float ex=step(0.,xx)*step(xx,1.), eye=smoothstep(0.,.007,min(up-p.y,p.y-lo))*ex;
+  float ye=.020, glow=exp(-9.*abs(p.y-ye))*exp(-5.*abs(sx-.36)), fl=smoothstep(.55,1.,t);
+  I+=glow*(.30+.55*fl);
+  I*=1.-smoothstep(.052,.036,abs(p.y-up-.026)*(1.+.4*xx))*smoothstep(-.06,.02,xx)*smoothstep(1.14,1.0,xx);                                     // mí trên
+  float br=.112+.235*xx-.055*xx*xx+.012*(vn(vec2(p.x*60.,sd))-.5), bt=.058*(1.-.55*cx)+.022*(vn(vec2(p.x*85.,sd+4.))-.5);
+  I=mix(I,.0,smoothstep(.010,-.010,abs(p.y-br)-bt)*smoothstep(-.16,-.10,xx)*smoothstep(1.22,1.05,xx));                                        // lông mày
+  float hb=p.y-.385-.05*p.x*p.x; I=mix(I,.40+.20*(fb(vec2(p.x*3.+p.y*4.,p.y*16.))-.5)+.10*p.x,smoothstep(-.004,.004,hb)); I*=1.-smoothstep(.020,.008,abs(hb));  // băng đô
+  vec3 c=ramp(clamp(I,0.,1.));
+  float ir=length(vec2(sx-.372,p.y-.020)), w=ir<.026?1.:ir<.072?mix(.50,.36,smoothstep(.03,.07,ir)):1.; w=mix(w,.05,smoothstep(.010,.004,abs(ir-.074))); w=mix(w,1.,fl);
+  c=mix(c,ramp(w),eye);
+  c+=vec3(1.,.55,.55)*fl*(exp(-130.*abs(p.y-ye))*exp(-2.6*abs(sx-.36))+.35*exp(-26.*abs(p.y-ye))*exp(-5.*abs(sx-.36)));                      // loé sáng
+  float row=floor(p.y*70.),lx=fract(h1(row+3.)+uT*(2.5+3.*h1(row))*(.5+h1(row+8.)))*3.4-1.7; // nét tốc độ
+  c+=vec3(1.,.80,.80)*step(.80,h1(row+17.))*smoothstep(.20,.42,abs(p.y))*smoothstep(.5,.0,abs(p.x-lx))*smoothstep(.5,.2,abs(fract(p.y*70.)-.5))*.55;
+  return c;
+}
+void main(){
+  vec2 p=bandP(); float sd=sdOf(),op=opening(),e=band(p),ins=smoothstep(.003,-.003,e);
+  vec3 c=vec3(.02,.0,.03);
+  if(ins>0.)c=mix(c,uT<A?eyes(p,uT/A,sd,uRes.x/(uBand.y*2.)):blaze(p,(uT-A)/B,sd),ins);
+  c=mix(c,vec3(1),smoothstep(.012,.007,abs(e-.004))*op); c=mix(c,vec3(1),white());
+  float al=max(ins,.88*op); o=vec4(c*al,al);
+}`;
+/* Nắm đấm: lưới 3D (dựng từ fistSDF) nhìn từ phía mục tiêu, tô bằng dải màu anime. uHull=1 là lượt vẽ viền mực */
+const FIST_VS=`#version 300 es
+precision highp float; in vec3 aP,aN; in float aA; uniform mat4 uVP; uniform highp int uHull; out vec3 vN,vL; out float vA;
+void main(){vN=aN;vL=aP;vA=aA;gl_Position=uVP*vec4(aP+aN*(uHull>0?.015:0.),1);}`;
+const FIST_FS=CUT_LIB+`
+in vec3 vN,vL; in float vA; uniform vec3 uEye; uniform highp int uHull;
+void main(){
+  vec2 p=bandP(); if(band(p)>-.002)discard;
+  float t=(uT-A)/B,sd=sdOf(); vec3 n=normalize(vN),v=normalize(uEye-vL); float nv=dot(n,v); vec3 c;
+  if(uHull>0){ if(nv>0.)discard; c=vec3(.012,.0,.018); }
+  else{
+    float x=vL.x,y=vL.y,z=vL.z; // ngón gần nhất: tâm, bề rộng, cao độ khớp
+    vec4 f=x>.215?vec4(.325,.118,-.185,1.):x>-.005?vec4(.107,.124,-.210,2.):x>-.215?vec4(-.112,.118,-.195,3.):vec4(-.318,.104,-.150,4.);
+    float u=(x-f.x)/f.y, th=smoothstep(-.262,-.285,y+.10*max(x-.30,0.))*step(-.10,x), fr=smoothstep(.02,.20,z)*(1.-th); // fr: mặt trước bốn ngón
+    float st=vn(vec2(x*30.+f.w*7.,y*6.+sd*.37)),fl=vn(vec2(y*34.,f.w*5.+sd));
+    float I=.03+.44*smoothstep(.16,.78,nv+.20*(st-.5))*mix(.12,1.,smoothstep(.20,.90,vA));
+    I*=mix(.45,1.,smoothstep(-.55,.05,z));
+    float lick=vn(vec2(x*46.+f.w*3.,y*15.-t*5.+sd)), core=1.-smoothstep(.02,.30+.62*(lick-.25),abs(u-.08-.20*(vn(vec2(y*7.+f.w*4.,2.))-.5))); // lõi trắng cháy dọc ngón, mép tua như lửa
+    float span=smoothstep(f.z-.02,f.z+.12,y)*smoothstep(.27,.08,y)+.35*smoothstep(f.z-.10,f.z-.04,y)*smoothstep(f.z+.03,f.z-.01,y);
+    I+=fr*span*core*smoothstep(.40,.85,nv)*(.30+.42*st+.18*t);
+    I+=th*.34*smoothstep(.66,.97,nv+.16*(fl-.5))*(.5+.7*lick); I*=1.-.8*th*smoothstep(.010,.003,abs(x-.235-.25*(y+.36)))*smoothstep(.35,.6,nv); I+=0.+ (1.-fr)*(1.-th)*.14*smoothstep(.55,.9,nv)*step(0.,y);
+    float row=vn(vec2(y*105.,f.w*5.+sd*1.3)); I*=1.-.88*fr*smoothstep(.62,.72,row)*smoothstep(.34,.98,abs(u)+.40*(row-.5)); // nét mực ngang mép ngón
+    float bend=.020*u*u; for(int i=0;i<2;i++){float yy=f.z+.030+.040*float(i)+bend+.006*(fl-.5); I*=1.-.80*fr*smoothstep(.0075,.002,abs(y-yy))*smoothstep(.86-.22*float(i),.40,abs(u));} // nếp gập khớp
+    I*=1.-.75*fr*smoothstep(.010,.003,abs(abs(u)-.42-.25*(y-.17)))*smoothstep(.14,.19,y)*smoothstep(.31,.25,y);             // gân khớp bàn
+    I*=smoothstep(.02,.30,nv+.10*(row-.5)); I*=.84+.34*t;
+    c=ramp(clamp(I,0.,1.));
+  }
+  c+=sparks(p,t)*.8; o=vec4(mix(c,vec3(1),white()),1);
 }`;
 function program(vs,fs){
   const p=gl.createProgram();
@@ -431,11 +530,12 @@ const armMesh=grid(1,28,(u,v)=>{const a=v*2*Math.PI,c=Math.cos(a),s=Math.sin(a);
 const ballMesh=grid(16,24,(u,v)=>{const a=v*2*Math.PI,b=u*Math.PI,n=[Math.sin(b)*Math.cos(a),Math.cos(b),Math.sin(b)*Math.sin(a)];return[n,n]});
 
 /* Găng: khối SDF rồi dựng lưới bằng surface nets. x = phía ngón cái, y = mu bàn tay, z = hướng đấm */
+const root=(a,b,c=0)=>Math.sqrt(a*a+b*b+c*c); // Math.hypot chậm hơn nhiều khi gọi hàng trăm nghìn lần
+const smin=(a,b,k)=>{const h=Math.max(k-Math.abs(a-b),0)/k;return Math.min(a,b)-h*h*k*.25};
+const ell=(x,y,z,cx,cy,cz,rx,ry,rz)=>{x-=cx;y-=cy;z-=cz;const a=root(x/rx,y/ry,z/rz),b=root(x/rx/rx,y/ry/ry,z/rz/rz);return b<1e-6?-Math.min(rx,ry,rz):a*(a-1)/b};
+const cap=(x,y,z,A,B,r1,r2)=>{const bx=B[0]-A[0],by=B[1]-A[1],bz=B[2]-A[2],px=x-A[0],py=y-A[1],pz=z-A[2];
+  const t=clamp((px*bx+py*by+pz*bz)/(bx*bx+by*by+bz*bz),0,1);return root(px-bx*t,py-by*t,pz-bz*t)-lerp(r1,r2,t)};
 const gloveSDF=(()=>{
-  const smin=(a,b,k)=>{const h=Math.max(k-Math.abs(a-b),0)/k;return Math.min(a,b)-h*h*k*.25};
-  const ell=(x,y,z,cx,cy,cz,rx,ry,rz)=>{x-=cx;y-=cy;z-=cz;const a=Math.hypot(x/rx,y/ry,z/rz),b=Math.hypot(x/rx/rx,y/ry/ry,z/rz/rz);return b<1e-6?-Math.min(rx,ry,rz):a*(a-1)/b};
-  const cap=(x,y,z,A,B,r1,r2)=>{const bx=B[0]-A[0],by=B[1]-A[1],bz=B[2]-A[2],px=x-A[0],py=y-A[1],pz=z-A[2];
-    const t=clamp((px*bx+py*by+pz*bz)/(bx*bx+by*by+bz*bz),0,1);return Math.hypot(px-bx*t,py-by*t,pz-bz*t)-lerp(r1,r2,t)};
   return(x,y,z)=>{
     let d=smin(ell(x,y,z,-.005,.018,.0,.158,.130,.225),ell(x,y,z,-.012,.022,.130,.176,.150,.160),.09);
     d=smin(d,cap(x,y,z,[-.095,-.080,.105],[.070,-.080,.110],.083,.083),.045);
@@ -447,21 +547,24 @@ const gloveSDF=(()=>{
     return d+.007*Math.exp(-(((z+.175)/.022)**2))+.003*Math.exp(-(((z+.315)/.020)**2));
   };
 })();
-const gloveMesh=(()=>{
-  const c=.0125,mn=[-.27,-.24,-.41],mx=[.29,.24,.34],n=mn.map((a,i)=>Math.ceil((mx[i]-a)/c)+1),[nx,ny,nz]=n;
+function netMesh(sdf,mn,mx,c){
+  const n=mn.map((a,i)=>Math.ceil((mx[i]-a)/c)+1),[nx,ny,nz]=n;
   const F=new Float32Array(nx*ny*nz),ID=new Int32Array(nx*ny*nz).fill(-1),at=(x,y,z)=>x+nx*(y+ny*z);
-  for(let z=0;z<nz;z++)for(let y=0;y<ny;y++)for(let x=0;x<nx;x++)F[at(x,y,z)]=gloveSDF(mn[0]+x*c,mn[1]+y*c,mn[2]+z*c);
+  const S=4,far=c*S*1.6; // chia khối 4x4x4: khối nào nằm xa bề mặt thì khỏi tính từng điểm
+  for(let Z=0;Z<nz;Z+=S)for(let Y=0;Y<ny;Y+=S)for(let X=0;X<nx;X+=S){
+    const h=(S-1)/2,q=sdf(mn[0]+(X+h)*c,mn[1]+(Y+h)*c,mn[2]+(Z+h)*c),skip=Math.abs(q)>far;
+    for(let z=Z;z<Math.min(nz,Z+S);z++)for(let y=Y;y<Math.min(ny,Y+S);y++)for(let x=X;x<Math.min(nx,X+S);x++)F[at(x,y,z)]=skip?q:sdf(mn[0]+x*c,mn[1]+y*c,mn[2]+z*c)}
   const P=[],N=[],A=[],I=[],E=[[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]];
-  const grad=(x,y,z)=>{const e=.004;return norm([gloveSDF(x+e,y,z)-gloveSDF(x-e,y,z),gloveSDF(x,y+e,z)-gloveSDF(x,y-e,z),gloveSDF(x,y,z+e)-gloveSDF(x,y,z-e)])};
+  const grad=(x,y,z)=>{const e=.003,a=sdf(x+e,y-e,z-e),b=sdf(x-e,y-e,z+e),k=sdf(x-e,y+e,z-e),d=sdf(x+e,y+e,z+e);return norm([a-b-k+d,-a-b+k+d,-a+b-k+d])};
   for(let z=0;z<nz-1;z++)for(let y=0;y<ny-1;y++)for(let x=0;x<nx-1;x++){
     const v=[];let m=0;for(let k=0;k<8;k++){v[k]=F[at(x+(k&1),y+(k>>1&1),z+(k>>2))];if(v[k]<0)m|=1<<k}
     if(m===0||m===255)continue;
     let s=[0,0,0],q=0;for(const[a,b]of E)if((v[a]<0)!==(v[b]<0)){const t=v[a]/(v[a]-v[b]);
       s[0]+=lerp(a&1,b&1,t);s[1]+=lerp(a>>1&1,b>>1&1,t);s[2]+=lerp(a>>2,b>>2,t);q++}
     let p=[mn[0]+(x+s[0]/q)*c,mn[1]+(y+s[1]/q)*c,mn[2]+(z+s[2]/q)*c],g=grad(...p);
-    p=sub(p,mul(g,gloveSDF(...p)*.8));g=grad(...p);
+    p=sub(p,mul(g,sdf(...p)*.8));g=grad(...p);
     ID[at(x,y,z)]=P.length/3;P.push(...p);N.push(...g);
-    let ao=0;for(const h of[.02,.045,.09])ao+=clamp(gloveSDF(p[0]+g[0]*h,p[1]+g[1]*h,p[2]+g[2]*h)/h,0,1)/3;A.push(ao);
+    let ao=0;for(const h of[.02,.045,.09])ao+=clamp(sdf(p[0]+g[0]*h,p[1]+g[1]*h,p[2]+g[2]*h)/h,0,1)/3;A.push(ao);
   }
   const quad=(a,b,c,d)=>{if(a>=0&&b>=0&&c>=0&&d>=0)I.push(a,b,c,a,c,d)};
   for(let z=1;z<nz-1;z++)for(let y=1;y<ny-1;y++)for(let x=1;x<nx-1;x++){
@@ -471,9 +574,35 @@ const gloveMesh=(()=>{
     if(s!==F[at(x,y,z+1)]<0)quad(g(1,1,0),g(0,1,0),g(0,0,0),g(1,0,0));
   }
   return mesh(P,N,I,A);
+}
+const gloveMesh=netMesh(gloveSDF,[-.27,-.24,-.41],[.29,.24,.34],.0125);
+/* Nắm tay phải nhìn từ phía mục tiêu: x = phía ngón trỏ, y = mu bàn tay, z = về phía người xem */
+const fistSDF=(()=>{
+  // [x, khớp bàn y z, khớp giữa y z, bán kính]
+  const F=[[.325,.185,.130,-.185,.215,.112],[.107,.235,.165,-.210,.250,.118],[-.112,.200,.135,-.195,.220,.112],[-.318,.115,.055,-.150,.140,.098]];
+  const slab=(x,y,z,A,B,r1,r2)=>{ // như cap() nhưng tiết diện vuông góc bo, cho ra mặt đốt ngón phẳng
+    const by=B[1]-A[1],bz=B[2]-A[2],bx=B[0]-A[0],px=x-A[0],py=y-A[1],pz=z-A[2],t=clamp((px*bx+py*by+pz*bz)/(bx*bx+by*by+bz*bz),0,1);
+    const gx=px-bx*t,g=root(py-by*t,pz-bz*t);return Math.sqrt(root(gx*gx,g*g))-lerp(r1,r2,t)};
+  return(x,y,z)=>{
+    let f=9,k=9;
+    for(const[a,ky,kz,py,pz,r]of F){
+      let d=slab(x,y,z,[a,ky,kz],[a*.985,py,pz],r*1.03,r*.95);                       // đốt gần: mặt trước nắm đấm
+      d=smin(d,slab(x,y,z,[a*.985,py,pz],[a*.93,py-.045,pz-.30],r*.95,r*.88),.03);     // đốt giữa gập ra sau
+      f=smin(f,d,.010);k=smin(k,root(x-a,y-ky-.012,z-kz+.030)-r*1.13,.05);       // khớp bàn nhô lên
+    }
+    let h=smin(ell(x,y,z,-.005,.030,-.24,.435,.225,.36),cap(x,y,z,[0,.0,-.40],[0,-.03,-1.15],.225,.255),.14);
+    h=smin(h,ell(x,y,z,.25,-.14,-.20,.20,.17,.24),.08);                                // mô ngón cái
+    h=smin(h,k,.07);
+    let d=smin(h,f,.022);
+    let t=cap(x,y,z,[.40,-.08,-.22],[.435,-.215,.05],.122,.112);                      // ngón cái ôm ngang dưới ngón trỏ và ngón giữa
+    t=smin(t,cap(x,y,z,[.435,-.215,.05],[.245,-.350,.215],.110,.104),.030);
+    t=smin(t,cap(x,y,z,[.245,-.350,.215],[.015,-.372,.225],.106,.086),.012);
+    return smin(d,t,.014)+.010*Math.exp(-(((z+.74)/.03)**2));
+  };
 })();
+const fistMesh=netMesh(fistSDF,[-.50,-.52,-1.10],[.60,.42,.42],.024);
 
-const bagP=program(BAG_VS,BAG_FS),objP=program(OBJ_VS,OBJ_FS),bgP=program(BG_VS,BG_FS),starP=program(STAR_VS,STAR_FS),shardP=program(SHARD_VS,BAG_FS),sandP=program(SAND_VS,SAND_FS),bgVAO=gl.createVertexArray();
+const bagP=program(BAG_VS,BAG_FS),objP=program(OBJ_VS,OBJ_FS),bgP=program(BG_VS,BG_FS),starP=program(STAR_VS,STAR_FS),cutP=program(BG_VS,CUT_FS),fistP=program(FIST_VS,FIST_FS),shardP=program(SHARD_VS,BAG_FS),sandP=program(SAND_VS,SAND_FS),bgVAO=gl.createVertexArray();
 
 /* Vân da: các ô Voronoi lặp liền mạch, đổi sang normal map */
 (()=>{
@@ -558,7 +687,8 @@ const surface=(ang,y)=>add(bag.pos,m3v(bag.T,[BR*Math.sin(ang),y,BR*Math.cos(ang
 // găng phóng to dần khi vươn xa, để lúc chạm bao vẫn thấy rõ
 const gloveScale=z=>lerp(1.42,1.02,clamp((z-.6)/2.1,0,1)), REACH=.315*1.42;
 const side=h=>h===L?-1:1;
-const hands=[L,Rt].map(i=>({i,s:side(i),phase:'idle',t:0,pose:null,from:null,cmd:null,queue:null,squash:0}));
+const WIND=.085; // giây trong game, lúc này đang quay chậm nên ngoài đời khoảng 0,25 giây
+const hands=[L,Rt].map(i=>({i,s:side(i),phase:'idle',t:0,pose:null,from:null,cmd:null,queue:null,squash:0,smear:null}));
 function idlePose(h,t){
   const d=2.25,hh=view.tan*d,hw=hh*view.aR,b=Math.sin(t*2.1+h.i*.8);
   return{pos:[h.s*Math.min(.44,hw*.66),-.70*hh+b*.012,5-d+Math.cos(t*2.1+h.i)*.012],f:norm([-h.s*.34,.60,-.74]),u:norm([h.s*.42,.70,.52])};
@@ -576,7 +706,8 @@ function throwPunch(i,kind,o={}){
   const h=hands[i],K=KINDS[kind],power=(o.power||1)*(i===Rt&&kind==='straight'?1.2:1);
   h.cmd={kind,K,power,speed:o.speed||1,force:o.force,final:o.final,dent:clamp(.085*power,.07,.19),
     ang:o.aim?o.aim.ang:h.s*K.ang+rnd(-.09,.09),y:o.aim?o.aim.y:K.y+rnd(-.07,.07)};
-  h.from=clonePose(h.pose);h.phase='out';h.t=0;h.queue=null;whoosh(K.tone,h.s,power);
+  h.from=clonePose(h.pose);h.phase=o.final?'wind':'out';h.t=0;h.queue=null;
+  if(o.final){game.kzTo=.26;if(!opts.cut)windSound()}else whoosh(K.tone,h.s,power);
 }
 function requestPunch(i,kind,o){
   const h=hands[i];
@@ -591,20 +722,25 @@ function stepHand(h,dt,time){
   const idle=idlePose(h,time);h.t+=dt;h.squash=Math.max(0,h.squash-dt*9);
   if(h.phase==='idle'){h.pose=idle;return}
   const c=h.cmd,K=c.K,s=h.s;
-  if(h.phase==='out'){
-    const p=Math.min(h.t/(K.out/c.speed),1),e=Math.pow(p,1.7),to=contactPose(h),a=h.from.pos,b=to.pos;let c1,c2;
+  if(h.phase==='wind'){ // cú kết: thu tay về lấy đà rồi mới quất
+    const p=Math.min(h.t/WIND,1),e=1-Math.pow(1-p,3);
+    h.pose.pos=mix3(h.from.pos,add(idle.pos,[s*.15,-.03,.46]),e);blendPose(h,h.from,{f:norm([-s*.12,.36,-.92]),u:idle.u},e);
+    if(p>=1&&!cut.on){h.from=clonePose(h.pose);h.phase='out';h.t=0;game.slow=1;game.kzTo=-.34;strikeSound()}
+  }else if(h.phase==='out'){
+    const p=Math.min(h.t/(K.out/c.speed),1),e=Math.pow(p,c.final?2.3:1.7),to=contactPose(h),a=h.from.pos,b=to.pos;let c1,c2;
     if(c.kind==='hook'){c1=[s*.95,-.35,2.5];c2=[b[0]+s*.75,b[1]-.05,1.0]}
     else if(c.kind==='upper'){c1=[s*.42,-1.25,2.7];c2=[s*.16,b[1]-.85,1.0]}
     else if(c.kind==='body'){c1=[s*.62,-.85,2.75];c2=add(b,[s*.40,-.05,.75])}
     else{c1=add(a,[s*.05,.02,.22*c.power]);c2=add(b,[s*.08,-.12,.9])}
     h.pose.pos=bez(a,c1,c2,b,e);blendPose(h,h.from,to,Math.min(1,e*1.25));
+    if(c.final)h.smear={a:1,pts:[.86,.72,.58,.44,.30].map(k=>bez(a,c1,c2,b,e*k))}; // vệt nhoè theo găng
     if(p>=1)land(h,to);
   }else if(h.phase==='hold'){
     const to=contactPose(h);h.pose=to;if(h.t>.04){h.phase='back';h.t=0;h.from=clonePose(to)}
   }else{
     const p=Math.min(h.t/K.back,1),e=1-Math.pow(1-p,2.6);
     h.pose.pos=add(mix3(h.from.pos,idle.pos,e),[s*Math.sin(Math.PI*e)*.10,0,0]);blendPose(h,h.from,idle,e);
-    if(h.queue&&p>.22){const[k,o]=h.queue;throwPunch(h.i,k,{...o,speed:1.35})} // đấm dồn thì tay nhanh hơnelse if(p>=1)h.phase='idle';
+    if(h.queue&&p>.22){const[k,o]=h.queue;throwPunch(h.i,k,{...o,speed:1.35})}else if(p>=1)h.phase='idle'; // đấm dồn thì tay nhanh hơn
   }
 }
 function land(h,to){
@@ -624,7 +760,7 @@ function land(h,to){
 }
 
 /* ───────── Điểm, combo, nộ ───────── */
-const game={hits:0,combo:0,best:store.get('best',0),last:-9,rage:0,heat:0,time:0,stop:0,slow:1,shake:0,flash:0,lean:0,script:[],busy:false,rot:.1,spin:0};
+const game={hits:0,combo:0,best:store.get('best',0),last:-9,rage:0,heat:0,time:0,stop:0,slow:1,shake:0,quake:0,kz:0,kv:0,kzTo:0,wave:0,flash:0,lean:0,script:[],busy:false,rot:.1,spin:0};
 const elHits=$('#hits'),elCombo=$('#combo'),elBest=$('#best');
 const showBest=()=>elBest.textContent=game.best>2?`Kỷ lục ×${game.best}`:'';
 function onHit(w,f,p,c,h){
@@ -634,10 +770,10 @@ function onHit(w,f,p,c,h){
   if(game.combo>2){elCombo.textContent=`Combo ×${game.combo}`;elCombo.classList.add('on');
     if(!REDUCED)elCombo.animate([{transform:'scale(1.35)'},{transform:'scale(1)'}],{duration:160,easing:'ease-out'})}
   if(!game.busy)setRage(game.rage+3.2+Math.min(game.combo,20)*.09);
-  game.stop=c.final?.12:game.combo>6?.012+.012*p:.016+.022*p;game.shake=Math.min(1.6,game.shake+(c.final?1.5:.22*p));game.flash=Math.min(1,game.flash+(c.final?1:.24*p));
+  game.stop=c.final?.20:game.combo>6?.012+.012*p:.016+.022*p;game.shake=Math.min(1.6,game.shake+(c.final?1.5:.22*p));game.flash=Math.min(1,game.flash+(c.final?1:.24*p));
   game.lean=clamp(game.lean+f[0]*.5*p,-1,1);
   hitSound(c.K.tone,p,clamp(w[0]*1.4,-.8,.8));if(p>.8&&Math.random()<.6)chainSound(.25*p);
-  if(navigator.vibrate&&document.body.dataset.input==='touch')navigator.vibrate(c.final?[70,30,90]:Math.round(10+14*p));
+  if(navigator.vibrate&&document.body.dataset.input==='touch')navigator.vibrate(c.final?[140,30,90,30,160]:Math.round(10+14*p));
   spawnFx(w,p,c,add(h.pose.pos,mul(f,.10)));
   if(c.final)knockOut(c);
 }
@@ -650,21 +786,29 @@ function unleash(){
   if(game.rage<100){toast(`Đấm thêm cho đầy thanh nộ đã (${Math.floor(game.rage)}%)`);return}
   game.busy=true;let t=0;const seq=['straight','straight','hook','hook','body','body','straight','straight','upper','upper'];
   seq.forEach((k,i)=>{game.script.push({t,fn:()=>throwPunch(i%2?Rt:L,k,{speed:1.45,power:.62,force:true})});t+=.1});
-  t+=.22;game.script.push({t,fn:()=>{game.slow=.42;throwPunch(Rt,'straight',{power:3.1,speed:.62,force:true,final:true,aim:{ang:0,y:.30}})}});
+  t+=.12;game.script.push({t,fn:()=>{throwPunch(Rt,'straight',{power:3.1,speed:1.75,force:true,final:true,aim:{ang:0,y:.30}});if(opts.cut)startCut();else game.slow=.34}});
+}
+const cut={on:false,t:0};
+function startCut(){cut.on=true;cut.t=0;game.slow=.10;document.body.classList.add('cut');cutSound()}
+function stepCut(raw){if(cut.on&&(cut.t+=raw)>=CUT_LEN){cut.on=false;game.flash=1;document.body.classList.remove('cut')}}
+function quake(v,px){ // rung nặng: cả cảnh lẫn chữ và nút trên màn hình
+  if(!opts.shake)return;game.quake=Math.max(game.quake,v);
+  for(const e of document.querySelectorAll('.score,.tools,#pads'))e.animate(Array.from({length:14},(_,i)=>{const k=px*Math.pow(1-i/13,1.6);return{transform:`translate(${rnd(-k,k)}px,${rnd(-k,k)}px)`}}),{duration:v*620});
 }
 function knockOut(c){ // cú kết: bao nổ tung, chữ K.O dập xuống, rồi thả bao mới
   ko.on=true;ko.t=0;ko.hit=[...dents[(dentI+5)%6].p];ko.M=mat(bag.M.slice(0,3),bag.M.slice(3,6),bag.M.slice(6,9),bag.pos);
   game.slow=.5;setRage(0);koSound();
-  game.script.push({t:.6,fn:()=>{game.slow=1}},{t:.8,fn:()=>{
+  game.kz=-.62;game.kv=0;game.kzTo=0;game.wave=.001;quake(1,16);
+  game.script.push({t:.66,fn:()=>{game.slow=1}},{t:.88,fn:()=>{
     FX.push({k:'ko',s:'K.O',x:view.W/2,y:project([0,.12,0])[1],size:Math.min(pxPerUnit(BR)*1.15,view.W*.36),rot:-.07,t:0,life:1.35});
-    game.shake=Math.min(1.6,game.shake+.7);game.flash=Math.max(game.flash,.45);hitSound(.55,1.6,0)}},
-  {t:1.75,fn:()=>{bag.move=1;bag.lv=0}},{t:2.35,fn:()=>{
+    quake(.55,8);game.flash=Math.max(game.flash,.45);hitSound(.55,1.6,0)}},
+  {t:1.82,fn:()=>{bag.move=1;bag.lv=0}},{t:2.42,fn:()=>{
     ko.on=false;for(const k of['a1','w1','a2','w2','bend','bv'])bag[k]=[0,0];bag.tw=bag.twv=bag.y=bag.vy=0;for(const d of dents)d.a=d.v=0;
     bag.lift=LIFT;bag.lv=0;bag.move=-1}});
 }
 function act(a){
   audioOn();flashPad(a.id);
-  if(a.id==='rage')return unleash();
+  if(a.id==='rage'){if(cut.on&&cut.t>.2)cut.t=Math.max(cut.t,CUT_LEN-.26);else unleash();return} // bấm lần nữa để bỏ qua cảnh anime
   if(!game.busy)requestPunch(a.hand,a.kind);
 }
 let lastTap=Rt;
@@ -736,10 +880,18 @@ function hitSound(tone,p,pan){
 }
 function koSound(){ // bụp trầm, vải rách, cát đổ
   if(!live())return;const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();
-  o.frequency.setValueAtTime(110,t);o.frequency.exponentialRampToValueAtTime(26,t+.5);env(g,t,.004,1.2,.75);o.connect(g);g.connect(master);o.start(t);o.stop(t+1);
+  o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(24,t+.55);env(g,t,.003,1.7,.95);o.connect(g);g.connect(master);o.start(t);o.stop(t+1.1);
+  burst('highpass',2600,900,.6,1.2,.001,.06);burst('lowpass',900,70,.8,1.5,.002,.5);
   burst('lowpass',5200,180,.6,1.3,.002,.42);for(let i=0;i<7;i++)burst('bandpass',rnd(1400,3400),rnd(500,1100),1.6,.6,.004,rnd(.05,.12),rnd(-.6,.6),.03+i*rnd(.03,.05));
   burst('highpass',2600,5200,.4,.26,.18,1.5,0,.12);chainSound(1);
 }
+function cutSound(){ // rền thấp, tiếng "ting" lúc mắt loé, gầm dâng lên rồi tắt hẳn ngay trước cú đấm
+  if(!live())return;const t=ac.currentTime,A=CUT_A,B=CUT_B,tone=(type,f0,f1,at,a,v,d)=>{const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f0,t+at);o.frequency.exponentialRampToValueAtTime(f1,t+at+a+d);env(g,t+at,a,v,d);o.connect(g);g.connect(master);o.start(t+at);o.stop(t+at+a+d+.05)};
+  burst('bandpass',500,4200,1,.55,.03,.12);tone('sine',52,46,0,.08,.55,.6);
+  tone('sine',2350,2330,A*.62,.004,.20,.42);tone('sine',3530,3500,A*.62,.004,.12,.34);
+  burst('lowpass',900,120,.7,1,.002,.25,0,A);tone('sawtooth',48,150,A,B*.82,.30,.05);burst('lowpass',160,3800,1.1,.95,B*.86,.05,0,A);burst('bandpass',700,5200,1.4,.35,B*.88,.04,0,A);
+}
+const windSound=()=>{if(live())burst('bandpass',220,760,1.4,.30,.2,.06,.3)},strikeSound=()=>{if(live())burst('bandpass',900,3600,1,.7,.02,.06,.2)};
 function whoosh(tone,s,p){if(live())burst('bandpass',380*tone,1500*tone,1.3,.13+.05*p,.05,.08,s*.4)}
 function chainSound(v){if(!live())return;for(let i=0,n=3+Math.round(v*4);i<n;i++)burst('bandpass',rnd(3200,6800),rnd(2800,5200),16,.55*v,.001,rnd(.04,.12),rnd(-.3,.3),i*rnd(.018,.045))}
 
@@ -905,7 +1057,7 @@ dlg.addEventListener('close',()=>{waiting=null});
 dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
 $('#resetKeys').onclick=()=>{waiting=null;Object.assign(binds,defaults());store.set('binds',binds);renderKeys()};
 $('#padMode').onclick=e=>{const v=e.target.dataset.v;if(v){opts.pads=v;saveOpts();applyInput()}};
-for(const[id,k]of[['#optShake','shake'],['#optWords','words']]){$(id).checked=opts[k];$(id).onchange=e=>{opts[k]=e.target.checked;saveOpts()}}
+for(const[id,k]of[['#optShake','shake'],['#optWords','words'],['#optCut','cut']]){$(id).checked=opts[k];$(id).onchange=e=>{opts[k]=e.target.checked;saveOpts()}}
 // bấm chuột xong thì nhả focus, để Space vẫn là phím đấm
 document.addEventListener('pointerup',()=>setTimeout(()=>{const f=document.activeElement;if(f&&f.matches('.tool,.sheet button,.sheet input,.pad,#rage'))f.blur()},0));
 let toastT;function toast(s){const t=$('#toast');t.textContent=s;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),2400)}
@@ -916,14 +1068,27 @@ const linkAt=(p,dir,roll,k=1)=>{const z=norm(dir),r=norm(cross(Math.abs(z[1])>.9
 function chain(a,b,sag,out){const d=sub(b,a),n=Math.max(1,Math.round((len(d)+sag*1.5)/.068));
   const at=t=>add(mix3(a,b,t),[Math.sin(t*Math.PI)*sag,0,Math.sin(t*Math.PI*2)*sag*.5]);
   for(let i=0;i<n;i++){const t=(i+.5)/n;out.push(linkAt(at(t),sub(at(Math.min(1,t+.02)),at(Math.max(0,t-.02))),(i%2)*Math.PI/2+.4))}}
-function gloveMat(h){const f=h.pose.f,u=norm(sub(h.pose.u,mul(f,dot(h.pose.u,f)))),x=mul(cross(u,f),h.s),q=h.squash*.10,g=gloveScale(h.pose.pos[2]);
-  return mat(mul(x,g*(1+q)),mul(u,g*(1+q)),mul(f,g*(1-q*1.2)),h.pose.pos)}
+function gloveMat(h,at=h.pose.pos){const f=h.pose.f,u=norm(sub(h.pose.u,mul(f,dot(h.pose.u,f)))),x=mul(cross(u,f),h.s),q=h.squash*.10,g=gloveScale(at[2]);
+  return mat(mul(x,g*(1+q)),mul(u,g*(1+q)),mul(f,g*(1-q*1.2)),at)}
+function drawFist(t){
+  const W=glc.width,H=glc.height,bh=2*Math.min(H*.37,W*.44),asp=W/bh,sd=Math.floor(cut.t*15),j=k=>{const v=Math.sin((sd+k)*127.1)*43758.5453;return v-Math.floor(v)-.5};
+  const ease=(a,b)=>{const x=clamp((t-a)/(b-a),0,1);return x*x*(3-2*x)},ru=clamp((t-.60)/.32,0,1),fit=Math.max(1,1.30/asp);
+  // khoảng cách từ mắt tới mặt nắm đấm: lao tới, ghìm lại, rồi đâm thẳng vào ống kính
+  const dist=lerp((1.62-1.05*(1-Math.pow(1-clamp(t/.16,0,1),3))-.06*ease(.16,.42)+.13*ease(.42,.60))*fit,.075,ru*ru*ru),tan=.66,sh=.012+.022*t;
+  const R=m3m(rotAxis([0,0,1],-.30+.10*ru+j(1)*.03),m3m(rotAxis([1,0,0],.20-.12*ru),rotAxis([0,1,0],-.34+.22*ru)));
+  const c=m3v(R,[.0,-.045,.30]),o=[-c[0]+lerp(-.18,-.05,ru)+j(2)*sh,-c[1]+j(3)*sh,-c[2]-dist]; // tâm mặt đấm nằm giữa khung
+  const M=mat(R.slice(0,3),R.slice(3,6),R.slice(6,9),o),n=.02,f=6,P=new Float32Array(16),kx=bh/W/tan,ky=bh/H/tan;
+  P[0]=kx;P[5]=ky;P[9]=-(2*.52-1);P[10]=(f+n)/(n-f);P[11]=-1;P[14]=2*f*n/(n-f);
+  const u=fistP.u;gl.useProgram(fistP.p);gl.enable(gl.DEPTH_TEST);gl.clear(gl.DEPTH_BUFFER_BIT);
+  gl.uniformMatrix4fv(u.uVP,false,m4m(P,M));gl.uniform3fv(u.uEye,m3tv(R,mul(o,-1)));gl.uniform2f(u.uRes,W,H);gl.uniform2f(u.uBand,H*.52,bh/2);gl.uniform1f(u.uT,cut.t);
+  gl.uniform1i(u.uHull,1);draw(fistMesh);gl.uniform1i(u.uHull,0);draw(fistMesh);
+}
 function render(){
   gl.viewport(0,0,glc.width,glc.height);
   const c=project([0,0,0]),sc=glc.width/view.W;
   gl.disable(gl.DEPTH_TEST);gl.useProgram(bgP.p);gl.bindVertexArray(bgVAO);
   gl.uniform2f(bgP.u.uC,c[0]*sc,(view.H-c[1])*sc);gl.uniform2f(bgP.u.uRes,glc.width,glc.height);gl.uniform1f(bgP.u.uRot,game.rot);gl.uniform1f(bgP.u.uHit,REDUCED?0:game.flash);
-  gl.uniform1f(bgP.u.uRage,game.heat);gl.drawArrays(gl.TRIANGLES,0,3);
+  gl.uniform1f(bgP.u.uRage,game.heat);gl.uniform1f(bgP.u.uWave,REDUCED?0:game.wave);gl.drawArrays(gl.TRIANGLES,0,3);
   gl.enable(gl.DEPTH_TEST);gl.clear(gl.DEPTH_BUFFER_BIT);
 
   const bm=mat(bag.M.slice(0,3),bag.M.slice(3,6),bag.M.slice(6,9),bag.pos);
@@ -947,7 +1112,7 @@ function render(){
     gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);
   }
 
-  const o=objP.u;gl.useProgram(objP.p);gl.uniformMatrix4fv(o.uVP,false,view.VP);gl.uniform3fv(o.uCam,view.cam);gl.uniform1i(o.uGrain,0);
+  const o=objP.u;gl.useProgram(objP.p);gl.uniformMatrix4fv(o.uVP,false,view.VP);gl.uniform3fv(o.uCam,view.cam);gl.uniform1i(o.uGrain,0);gl.uniform1f(o.uAlpha,1);
   // xích
   gl.uniform1i(o.uKind,2);const links=[],pv=[0,HALF+CHAIN+bag.lift,0],up=norm(sub(pv,bag.top)),sw=add(bag.top,add(mul(up,SWIVEL*.6),m3v(bag.T,[0,SWIVEL*.4,0]))),slack=Math.sqrt(bag.y)*.22;
   for(let i=0;i<4;i++){const a=Math.PI/4+i*Math.PI/2;chain(add(bag.pos,m3v(bag.M,[Math.sin(a)*(BR-.07),HALF,Math.cos(a)*(BR-.07)])),sw,slack*.4*Math.cos(a),links)}
@@ -961,10 +1126,19 @@ function render(){
     const tube=(a,b,r)=>{const d=sub(b,a),z=norm(d),x=norm(cross([0,1,.01],z)),y=cross(z,x);gl.uniformMatrix4fv(o.uM,false,mat(mul(x,r),mul(y,r),d,a));draw(armMesh)};
     tube(w,el,ar);ball(el,ar*1.01);tube(el,sh,ar);
     gl.uniform1i(o.uKind,0);gl.uniformMatrix4fv(o.uM,false,gloveMat(h));draw(gloveMesh);
+    if(h.smear){gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+      h.smear.pts.forEach((q,i)=>{gl.uniform1f(o.uAlpha,h.smear.a*(.42-.07*i));gl.uniformMatrix4fv(o.uM,false,gloveMat(h,q));draw(gloveMesh)});
+      gl.disable(gl.BLEND);gl.uniform1f(o.uAlpha,1)}
   }
   if(ko.on){ // bụi mờ phủ lên sau cùng
     gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.useProgram(sandP.p);gl.uniform1i(sandP.u.uDust,1);
     gl.bindVertexArray(sandMesh.vao);gl.drawArrays(gl.POINTS,SAND,DUST);gl.depthMask(true);gl.disable(gl.BLEND);
+  }
+  if(cut.on){
+    gl.disable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.useProgram(cutP.p);gl.bindVertexArray(bgVAO);
+    gl.uniform2f(cutP.u.uRes,glc.width,glc.height);gl.uniform2f(cutP.u.uBand,glc.height*.52,Math.min(glc.height*.37,glc.width*.44));gl.uniform1f(cutP.u.uT,cut.t);
+    gl.drawArrays(gl.TRIANGLES,0,3);gl.disable(gl.BLEND);
+    if(cut.t>=CUT_A)drawFist((cut.t-CUT_A)/CUT_B);
   }
 }
 
@@ -983,15 +1157,21 @@ function tick(now){
   const raw=Math.min((now-prev)/1000,.05);prev=now;
   adapt(raw);
   let dt=raw*game.slow;if(game.stop>0){game.stop-=raw;dt=raw*.05}
-  game.time+=dt;
+  game.time+=dt;stepCut(raw);
   for(const e of game.script)e.t-=raw;while(game.script.length&&game.script[0].t<=0)game.script.shift().fn();
   acc+=dt;while(acc>1/240){stepBag(1/240);acc-=1/240}
   stepLift(dt);poseBag();if(ko.on)ko.t+=dt;
+  game.quake*=Math.exp(-raw*(game.stop>0?.6:3.4));if(game.quake<.004)game.quake=0;
+  game.kv+=((game.kzTo-game.kz)*240-game.kv*17)*raw;game.kz+=game.kv*raw;
+  if(game.wave>0&&game.stop<=0&&(game.wave+=raw/.5)>1)game.wave=0;
+  for(const h of hands)if(h.smear&&h.phase!=='out'&&(h.smear.a-=raw*9)<=0)h.smear=null;
   const decay=Math.exp(-raw*9);game.shake*=decay;game.flash*=Math.exp(-raw*8);game.lean*=Math.exp(-raw*6);
   game.spin=lerp(game.spin,game.busy&&!bag.move?1.6:.035,1-Math.exp(-raw*3));if(!REDUCED)game.rot+=game.spin*raw;
   game.heat=lerp(game.heat,game.busy&&!bag.move?1:Math.pow(game.rage/100,3)*.8,1-Math.exp(-raw*7));
   const s=opts.shake?game.shake*.05:0,t=now*.001;
   view.cam=[game.lean*.05+Math.sin(t*71)*s,Math.sin(t*89+1)*s,5-Math.min(game.flash,1)*(opts.shake?.10:0)];view.roll=opts.shake?game.lean*-.018:0;
+  if(opts.shake){const q=game.quake,n=(a,b)=>Math.sin(t*a)*.62+Math.sin(t*b+1.7)*.38;
+    view.cam[0]+=n(67,113)*q*.20;view.cam[1]+=n(79,127)*q*.24;view.cam[2]+=game.kz;view.roll+=n(59,101)*q*.045}
   updateView(raw);
   for(const h of hands)stepHand(h,dt,game.time);
   if(game.combo&&now-game.last>1400){game.combo=0;elCombo.classList.remove('on');store.set('best',game.best)}
@@ -1003,9 +1183,11 @@ glc.addEventListener('webglcontextlost',e=>{e.preventDefault();location.reload()
 addEventListener('resize',resize);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)store.set('best',game.best);prev=performance.now()});
 
+// chạy trước các shader chỉ dùng lúc K.O, để lần đầu không bị khựng
+function warmUp(){poseBag();ko.on=cut.on=true;ko.M=mat([1,0,0],[0,1,0],[0,0,1],[0,0,0]);cut.t=CUT_A+.1;hands[1].smear={a:0,pts:[[0,0,0]]};render();ko.on=cut.on=false;cut.t=0;hands[1].smear=null}
 renderKeys();syncSound();applyInput();showBest();resize();view.inset=view.insetTo;updateView(0);
 for(const h of hands)h.pose=idlePose(h,0);
-bag.w1[0]=.05;restorePhoto();requestAnimationFrame(tick);
+warmUp();bag.w1[0]=.05;restorePhoto();requestAnimationFrame(tick);
 
 /* Cài lên máy / chơi offline khi mở qua http(s) */
 if(/^https?:$/.test(location.protocol)){

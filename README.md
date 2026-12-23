@@ -11,7 +11,7 @@ Mở `index.html` bằng Chrome, Edge, Firefox hoặc Safari là chơi, không c
 | Uppercut | `R` | `U` |
 | Đấm bụng | `V` | `N` |
 
-`Space`: bung hết sức, dùng được khi thanh nộ đầy. Cú cuối K.O làm bao nổ tung, rồi có bao mới thả xuống. Đổi phím ở nút Cài đặt góc trên bên phải.
+`Space`: bung hết sức, dùng được khi thanh nộ đầy. Trước cú cuối có một cảnh anime ngắn (bấm `Space` lần nữa để bỏ qua, tắt hẳn trong Cài đặt), rồi K.O làm bao nổ tung và có bao mới thả xuống. Đổi phím ở nút Cài đặt góc trên bên phải.
 Bấm chuột hoặc chạm thẳng vào bao thì đấm đúng chỗ đó. Trên điện thoại có sẵn nút cảm ứng.
 
 ## Ảnh trên bao
