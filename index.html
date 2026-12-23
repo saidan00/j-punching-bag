@@ -268,7 +268,7 @@ void main(){
   vec4 w=uM*vec4(p0,1); vW=w.xyz; gl_Position=uVP*w;
 }`;
 const BAG_FS=LIGHT+`
-in vec3 vW,vN,vT,vB,vL; uniform vec3 uCam,uGl[2]; uniform sampler2D uGrain,uDecal; uniform int uMode; uniform vec4 uBox;
+in vec3 vW,vN,vT,vB,vL; uniform vec3 uCam,uGl[2]; uniform sampler2D uGrain,uDecal; uniform int uMode,uTorn; uniform vec4 uBox;
 void main(){
   float ang=atan(vL.x,vL.z),y=vL.y,ay=abs(y); vec2 uv=vec2(ang*${BR},y);
   vec3 g=texture(uGrain,uv*3.0315).xyz*2.-1.;
@@ -276,6 +276,10 @@ void main(){
   float stitch=(smoothstep(.008,.004,abs(ay-1.03))+smoothstep(.008,.004,abs(ay-.97)))*smoothstep(.28,.36,abs(fract(ang*22.)-.5)*-1.+.72)*side;
   vec3 n=normalize(normalize(vN)+(vT*g.x+vB*g.y)*.30+vB*sign(y)*(ay>1.?-1.:1.)*groove*.55);
   vec3 v=normalize(uCam-vW);
+  if(uTorn>0&&dot(vN,v)<0.){ // mặt trong mảnh rách: lớp vải lót
+    vec3 k=-normalize(vN); float weave=.88+.12*sin(uv.x*260.)*sin(uv.y*260.);
+    o=vec4(tone(vec3(.42,.33,.22)*weave*(diffuse(k)+ambient(k))*.9),1); return;
+  }
   float ao=mix(.55,1.,smoothstep(-1.3,-.3,y))*(1.-groove*.6);
   for(int i=0;i<2;i++){vec3 d=vW-uGl[i]; ao*=1.-.72*exp(-dot(d,d)/.075);}
   vec3 col=tone(shade(mix(vec3(.012,.011,.016),vec3(.13,.12,.16),stitch),n,v,.46,.034,ao));
@@ -293,6 +297,35 @@ void main(){
   }
   o=vec4(col,1);
 }`;
+const SHARD_VS=`#version 300 es
+precision highp float;
+in vec3 aP,aN; in vec4 aC; uniform mat4 uVP,uM; uniform float uT; uniform vec3 uHit;
+out vec3 vW,vN,vT,vB,vL;
+void main(){ // mỗi mảnh bay và xoay quanh tâm riêng (aC.xyz), hạt ngẫu nhiên aC.w
+  vec3 r=fract(sin(vec3(aC.w*12.99,aC.w*78.23,aC.w*37.72))*43758.55)*2.-1., rad=normalize(vec3(aC.x,0,aC.z)+1e-3), dh=aC.xyz-uHit;
+  float near=exp(-dot(dh,dh)/.45), a=uT*(2.5+5.*abs(r.x))*sign(r.y), c=cos(a), s=sin(a);
+  vec3 v=rad*(1.7+near*1.5+r.y*.5)+vec3(r.x*.9,1.5+r.y*1.3+near*1.1,r.z*.5), k=normalize(r+vec3(.01,0,0));
+  mat3 R=mat3(c)+(1.-c)*outerProduct(k,k)+s*mat3(0,k.z,-k.y,-k.z,0,k.x,k.y,-k.x,0);
+  vec3 t=cross(vec3(0,1,0),aN); t=dot(t,t)<1e-4?vec3(1,0,0):normalize(t); mat3 m=mat3(uM)*R;
+  vN=m*aN; vT=m*t; vB=m*cross(aN,t); vL=aP;
+  vec3 w=(uM*vec4(aC.xyz+R*(aP-aC.xyz),1)).xyz+mat3(uM)*v*(1.-exp(-.9*uT))/.9; w.y-=4.6*uT*uT;
+  vW=w; gl_Position=uVP*vec4(w,1);
+}`;
+const SAND_VS=`#version 300 es
+precision highp float;
+in vec3 aP,aN; uniform mat4 uVP,uM; uniform float uT,uPx; uniform vec3 uHit; uniform highp int uDust; out vec4 vC;
+void main(){
+  vec3 rad=normalize(vec3(aP.x,0,aP.z)+1e-3); float e=fract(aN.x*7.3+aN.z*3.1), near=exp(-dot(aP-uHit,aP-uHit)/.5), t=max(uT-(uDust>0?0.:.10*e),0.);
+  vec3 v=rad*(.35+1.9*e*(.35+near))+aN*vec3(.75,.8,.75)+vec3(0,.5+1.6*near*e,0); float size;
+  vec3 w=(uM*vec4(aP,1)).xyz;
+  if(uDust>0){ w+=v*.8*(1.-exp(-2.2*t))/2.2+vec3(0,-.25*t,0); size=.50+.85*(1.-exp(-2.*t))+.2*e; vC=vec4(.87,.76,.59,.62*smoothstep(0.,.03,uT)*exp(-2.2*t)); }
+  else{ w+=v*(1.-exp(-1.5*t))/1.5; w.y-=4.4*t*t; size=.020+.030*e; vC=vec4(mix(vec3(.72,.54,.31),vec3(.97,.84,.60),fract(e*5.7)),1); }
+  gl_Position=uVP*vec4(w,1); gl_PointSize=size*uPx/gl_Position.w;
+}`;
+const SAND_FS=`#version 300 es
+precision highp float; in vec4 vC; out vec4 o; uniform highp int uDust;
+void main(){ vec2 d=gl_PointCoord*2.-1.; float r=dot(d,d); if(r>1.)discard;
+  if(uDust>0){float a=vC.a*(1.-r)*(1.-r); o=vec4(vC.rgb*a,a);} else o=vec4(vC.rgb*(1.06-.30*(d.y*.5+.5)-.18*r),1); }`;
 const OBJ_VS=`#version 300 es
 precision highp float;
 in vec3 aP,aN; in float aA; uniform mat4 uVP,uM; out vec3 vW,vN,vL,vLN; out float vA;
@@ -346,7 +379,7 @@ function program(vs,fs){
   const p=gl.createProgram();
   for(const[t,s]of[[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const h=gl.createShader(t);gl.shaderSource(h,s);gl.compileShader(h);
     if(!gl.getShaderParameter(h,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(h));gl.attachShader(p,h)}
-  gl.bindAttribLocation(p,0,'aP');gl.bindAttribLocation(p,1,'aN');gl.bindAttribLocation(p,2,'aA');gl.linkProgram(p);
+  gl.bindAttribLocation(p,0,'aP');gl.bindAttribLocation(p,1,'aN');gl.bindAttribLocation(p,2,'aA');gl.bindAttribLocation(p,3,'aC');gl.linkProgram(p);
   if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));
   const u={};for(let i=0,n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i<n;i++){const k=gl.getActiveUniform(p,i).name.replace('[0]','');u[k]=gl.getUniformLocation(p,k)}
   return{p,u};
@@ -363,7 +396,7 @@ const grid=(rows,cols,fn)=>{const P=[],N=[],I=[];for(let i=0;i<=rows;i++)for(let
   for(let i=0;i<rows;i++)for(let j=0;j<cols;j++){const a=i*(cols+1)+j,b=a+cols+1;I.push(a,b,a+1,b,b+1,a+1)}return mesh(P,N,I)};
 
 /* Bao cát: tiện tròn từ biên dạng */
-const bagMesh=(()=>{
+const bagShape=(()=>{
   const c=.085,pf=[];
   for(const r of[0,.12,.24])pf.push([r,-HALF,0,-1]);
   for(let i=0;i<=8;i++){const a=-Math.PI/2+i/8*Math.PI/2;pf.push([BR-c+c*Math.cos(a),-HALF+c+c*Math.sin(a),Math.cos(a),Math.sin(a)])}
@@ -371,8 +404,26 @@ const bagMesh=(()=>{
   for(let i=0;i<=8;i++){const a=i/8*Math.PI/2;pf.push([BR-c+c*Math.cos(a),HALF-c+c*Math.sin(a),Math.cos(a),Math.sin(a)])}
   for(const r of[.24,.12,0])pf.push([r,HALF,0,1]);
   // bắt đầu từ mặt sau để đường nối nằm khuất
-  return grid(pf.length-1,72,(u,v)=>{const q=pf[Math.round(u*(pf.length-1))],a=v*2*Math.PI+Math.PI,s=Math.sin(a),k=Math.cos(a);return[[q[0]*s,q[1],q[0]*k],[q[2]*s,q[3],q[2]*k]]});
+  return[pf.length-1,72,(u,v)=>{const q=pf[Math.round(u*(pf.length-1))],a=v*2*Math.PI+Math.PI,s=Math.sin(a),k=Math.cos(a);return[[q[0]*s,q[1],q[0]*k],[q[2]*s,q[3],q[2]*k]]}];
 })();
+const bagMesh=grid(...bagShape);
+/* Bao vỡ: chia vỏ bao thành các mảnh rách; phần cổ bao còn dính lại trên xích */
+const [stumpMesh,shardMesh]=(()=>{
+  const[rows,cols,fn]=bagShape,seeds=[],TOP=.93;
+  for(let i=0;i<9;i++)for(let j=0;j<6;j++){const a=(j+rnd(.1,.9)+(i%2)*.5)/6*2*Math.PI;seeds.push([BR*Math.sin(a),lerp(-HALF+.02,TOP,(i+rnd(.15,.85))/9),BR*Math.cos(a)])}
+  seeds.push([.12,-HALF,.05],[-.15,-HALF,-.08]);
+  const cells=seeds.map(()=>({P:[],N:[],c:[0,0,0],n:0})),stump={P:[],N:[],c:[0,0,0],n:0};
+  const tri=(a,b,c)=>{
+    const m=mul(add(add(a[0],b[0]),c[0]),1/3),g=Math.atan2(m[0],m[2]);let cell=stump;
+    if(m[1]<TOP+.05*Math.sin(g*5+1)+.04*Math.sin(g*13)+rnd(-.02,.02)){let bd=9;seeds.forEach((q,i)=>{const d=len(sub(m,q))+rnd(0,.012);if(d<bd){bd=d;cell=cells[i]}})}
+    for(const v of[a,b,c]){cell.P.push(...v[0]);cell.N.push(...v[1])}cell.c=add(cell.c,m);cell.n++};
+  for(let i=0;i<rows;i++)for(let j=0;j<cols;j++){const a=fn(i/rows,j/cols),b=fn((i+1)/rows,j/cols),c=fn(i/rows,(j+1)/cols),d=fn((i+1)/rows,(j+1)/cols);tri(a,b,c);tri(b,d,c)}
+  const build=list=>{const P=[],N=[],C=[];list.forEach((k,i)=>{if(!k.n)return;const c=mul(k.c,1/k.n);for(const x of k.P)P.push(x);for(const x of k.N)N.push(x);for(let j=0;j<k.n*3;j++)C.push(...c,i+1.37)});
+    const m=mesh(P,N,Array.from({length:P.length/3},(_,i)=>i));gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(C),gl.STATIC_DRAW);gl.enableVertexAttribArray(3);gl.vertexAttribPointer(3,4,gl.FLOAT,false,0,0);return m};
+  return[build([stump]),build(cells)];
+})();
+const SAND=3200,DUST=44;
+const sandMesh=(()=>{const P=[],N=[];for(let i=0;i<SAND+DUST;i++){const a=rnd(0,6.283),q=Math.sqrt(Math.random())*(BR-.03);P.push(q*Math.sin(a),rnd(-HALF+.05,.95),q*Math.cos(a));N.push(rnd(-1,1),rnd(-1,1),rnd(-1,1))}return mesh(P,N,[0])})();
 const linkMesh=grid(28,8,(u,v)=>{ // mắt xích
   const a=u*2*Math.PI,s=.020,b=.024,t=.0085,cx=Math.cos(a),sz=Math.sin(a),off=sz>=0?s:-s,w=v*2*Math.PI;
   const n=[cx*Math.cos(w),Math.sin(w),sz*Math.cos(w)];return[[b*cx+t*n[0],t*n[1],b*sz+off+t*n[2]],n]});
@@ -422,7 +473,7 @@ const gloveMesh=(()=>{
   return mesh(P,N,I,A);
 })();
 
-const bagP=program(BAG_VS,BAG_FS),objP=program(OBJ_VS,OBJ_FS),bgP=program(BG_VS,BG_FS),starP=program(STAR_VS,STAR_FS),bgVAO=gl.createVertexArray();
+const bagP=program(BAG_VS,BAG_FS),objP=program(OBJ_VS,OBJ_FS),bgP=program(BG_VS,BG_FS),starP=program(STAR_VS,STAR_FS),shardP=program(SHARD_VS,BAG_FS),sandP=program(SAND_VS,SAND_FS),bgVAO=gl.createVertexArray();
 
 /* Vân da: các ô Voronoi lặp liền mạch, đổi sang normal map */
 (()=>{
@@ -472,7 +523,8 @@ const pxPerUnit=z=>(view.H-view.inset)/(2*view.tan*(5-z));
 
 /* ───────── Vật lý bao: con lắc kép (xích + bao), xoắn, nảy, võng ───────── */
 const G=22,INERTIA=(3*BR*BR+BH*BH)/12;
-const bag={a1:[0,0],w1:[0,0],a2:[0,0],w2:[0,0],tw:0,twv:0,y:0,vy:0,bend:[0,0],bv:[0,0],top:[0,0,0],T:[],M:[],pos:[0,0,0]};
+const bag={a1:[0,0],w1:[0,0],a2:[0,0],w2:[0,0],tw:0,twv:0,y:0,vy:0,bend:[0,0],bv:[0,0],top:[0,0,0],T:[],M:[],pos:[0,0,0],lift:0,lv:0,move:0};
+const ko={on:false,t:0,M:null,hit:[0,0,0]}; // bao đang vỡ
 const dents=Array.from({length:6},()=>({p:[0,0,0],d:[0,0,0],a:0,v:0,hold:0}));let dentI=0;
 function stepBag(dt){
   for(let i=0;i<2;i++){
@@ -487,9 +539,16 @@ function stepBag(dt){
     if(bag.y<=0){bag.y=0;const v=-bag.vy;bag.vy=v>.5?v*.28:0;if(v>.5)chainSound(clamp(v*.35,.2,1))}}
   for(const d of dents){if(d.hold>0){d.hold-=dt;continue}d.v+=(-900*d.a-26*d.v)*dt;d.a+=d.v*dt}
 }
+function stepLift(dt){ // kéo cổ bao rách lên, rồi thả bao mới xuống
+  if(!bag.move)return;
+  if(bag.move>0){bag.lv+=24*dt;bag.lift=Math.min(LIFT,bag.lift+bag.lv*dt);return}
+  bag.lv-=28*dt;bag.lift+=bag.lv*dt;
+  if(bag.lift<=0){bag.lift=bag.lv=bag.move=0;bag.vy=1.3;bag.y=.001;bag.w1[0]=.25;game.shake=Math.max(game.shake,.5);chainSound(1);hitSound(.6,.7,0);game.busy=false}
+}
+const LIFT=4.2;
 function poseBag(){
   const T1=tilt(bag.a1[0],bag.a1[1]);bag.T=tilt(bag.a2[0],bag.a2[1]);
-  bag.top=add([0,HALF+CHAIN+bag.y,0],m3v(T1,[0,-CHAIN,0]));
+  bag.top=add([0,HALF+CHAIN+bag.y+bag.lift,0],m3v(T1,[0,-CHAIN,0]));
   bag.pos=add(bag.top,m3v(bag.T,[0,-HALF,0]));
   const c=Math.cos(bag.tw),s=Math.sin(bag.tw);bag.M=m3m(bag.T,[c,0,-s,0,1,0,s,0,c]);
 }
@@ -565,7 +624,7 @@ function land(h,to){
 }
 
 /* ───────── Điểm, combo, nộ ───────── */
-const game={hits:0,combo:0,best:store.get('best',0),last:-9,rage:0,time:0,stop:0,slow:1,shake:0,flash:0,lean:0,script:[],busy:false,rot:.1,spin:0};
+const game={hits:0,combo:0,best:store.get('best',0),last:-9,rage:0,heat:0,time:0,stop:0,slow:1,shake:0,flash:0,lean:0,script:[],busy:false,rot:.1,spin:0};
 const elHits=$('#hits'),elCombo=$('#combo'),elBest=$('#best');
 const showBest=()=>elBest.textContent=game.best>2?`Kỷ lục ×${game.best}`:'';
 function onHit(w,f,p,c,h){
@@ -575,11 +634,12 @@ function onHit(w,f,p,c,h){
   if(game.combo>2){elCombo.textContent=`Combo ×${game.combo}`;elCombo.classList.add('on');
     if(!REDUCED)elCombo.animate([{transform:'scale(1.35)'},{transform:'scale(1)'}],{duration:160,easing:'ease-out'})}
   if(!game.busy)setRage(game.rage+3.2+Math.min(game.combo,20)*.09);
-  game.stop=c.final?.17:game.combo>6?.012+.012*p:.016+.022*p;game.shake=Math.min(1.6,game.shake+(c.final?1.5:.22*p));game.flash=Math.min(1,game.flash+(c.final?1:.24*p));
+  game.stop=c.final?.12:game.combo>6?.012+.012*p:.016+.022*p;game.shake=Math.min(1.6,game.shake+(c.final?1.5:.22*p));game.flash=Math.min(1,game.flash+(c.final?1:.24*p));
   game.lean=clamp(game.lean+f[0]*.5*p,-1,1);
   hitSound(c.K.tone,p,clamp(w[0]*1.4,-.8,.8));if(p>.8&&Math.random()<.6)chainSound(.25*p);
   if(navigator.vibrate&&document.body.dataset.input==='touch')navigator.vibrate(c.final?[70,30,90]:Math.round(10+14*p));
   spawnFx(w,p,c,add(h.pose.pos,mul(f,.10)));
+  if(c.final)knockOut(c);
 }
 function setRage(v){
   game.rage=clamp(v,0,100);const b=$('#rage'),full=game.rage>=100;b.style.setProperty('--fill',game.rage/100);
@@ -591,8 +651,16 @@ function unleash(){
   game.busy=true;let t=0;const seq=['straight','straight','hook','hook','body','body','straight','straight','upper','upper'];
   seq.forEach((k,i)=>{game.script.push({t,fn:()=>throwPunch(i%2?Rt:L,k,{speed:1.45,power:.62,force:true})});t+=.1});
   t+=.22;game.script.push({t,fn:()=>{game.slow=.42;throwPunch(Rt,'straight',{power:3.1,speed:.62,force:true,final:true,aim:{ang:0,y:.30}})}});
-  game.script.push({t:t+.42,fn:()=>{game.slow=1}});
-  game.script.push({t:t+.75,fn:()=>{game.busy=false;setRage(0)}});
+}
+function knockOut(c){ // cú kết: bao nổ tung, chữ K.O dập xuống, rồi thả bao mới
+  ko.on=true;ko.t=0;ko.hit=[...dents[(dentI+5)%6].p];ko.M=mat(bag.M.slice(0,3),bag.M.slice(3,6),bag.M.slice(6,9),bag.pos);
+  game.slow=.5;setRage(0);koSound();
+  game.script.push({t:.6,fn:()=>{game.slow=1}},{t:.8,fn:()=>{
+    FX.push({k:'ko',s:'K.O',x:view.W/2,y:project([0,.12,0])[1],size:Math.min(pxPerUnit(BR)*1.15,view.W*.36),rot:-.07,t:0,life:1.35});
+    game.shake=Math.min(1.6,game.shake+.7);game.flash=Math.max(game.flash,.45);hitSound(.55,1.6,0)}},
+  {t:1.75,fn:()=>{bag.move=1;bag.lv=0}},{t:2.35,fn:()=>{
+    ko.on=false;for(const k of['a1','w1','a2','w2','bend','bv'])bag[k]=[0,0];bag.tw=bag.twv=bag.y=bag.vy=0;for(const d of dents)d.a=d.v=0;
+    bag.lift=LIFT;bag.lv=0;bag.move=-1}});
 }
 function act(a){
   audioOn();flashPad(a.id);
@@ -613,10 +681,10 @@ function spawnFx(w,p,c,gp){
   const at=project(w),u=pxPerUnit(BR),ga=project(gp);
   stars.push({x:ga[0],y:ga[1],r:u*(.48+.14*p),rot:rnd(0,6),n:10+(Math.random()*4|0),t:0,life:c.final?.4:.2,seed:rnd(0,99)});
   for(let i=0,n=Math.round(4+p*4);i<n;i++){const a=rnd(0,6.28),v=u*rnd(.7,2)*Math.sqrt(p),q=u*.26;FX.push({k:'dot',x:ga[0]+Math.cos(a)*q,y:ga[1]+Math.sin(a)*q,vx:Math.cos(a)*v,vy:Math.sin(a)*v-u*.4,r:u*rnd(.014,.03),t:0,life:rnd(.25,.5)})}
-  if(opts.words&&(c.final||(!game.busy&&(c.kind!=='straight'||Math.random()<.5)))){
-    let s=c.final?'XẢẢẢ!':'';while(!s||s===lastWord)s=WORDS[c.kind][Math.random()*3|0];lastWord=s;
-    const dir=c.final?0:(at[0]<view.W/2?-1:1)*(Math.random()<.8?1:-1);
-    FX.push({k:'word',s,x:c.final?view.W/2:clamp(at[0]+dir*u*rnd(.5,.8),80,view.W-80),y:Math.max(120,at[1]-u*(c.final?.62:rnd(.45,.75))),size:Math.min(u*(c.final?.5:.20+.05*p),view.W*(c.final?.22:.13)),rot:c.final?-.06:rnd(-.22,.22),t:0,life:c.final?1.25:.5,fill:c.final?'#fff':['#fff','#ffe15a','#ff5a4d'][Math.random()*3|0]});
+  if(!c.final&&opts.words&&!game.busy&&(c.kind!=='straight'||Math.random()<.5)){
+    let s='';while(!s||s===lastWord)s=WORDS[c.kind][Math.random()*3|0];lastWord=s;
+    const dir=(at[0]<view.W/2?-1:1)*(Math.random()<.8?1:-1);
+    FX.push({k:'word',s,x:clamp(at[0]+dir*u*rnd(.5,.8),80,view.W-80),y:Math.max(120,at[1]-u*rnd(.45,.75)),size:Math.min(u*(.20+.05*p),view.W*.13),rot:rnd(-.22,.22),t:0,life:.5,fill:['#fff','#ffe15a','#ff5a4d'][Math.random()*3|0]});
   }
   if(FX.length>140)FX.splice(0,FX.length-140);
 }
@@ -629,10 +697,13 @@ function drawFx(dt){
   for(const f of FX){
     const p=f.t/f.life;fx.setTransform(view.dpr,0,0,view.dpr,0,0);
     if(f.k==='dot'){f.vy+=900*dt;f.x+=f.vx*dt;f.y+=f.vy*dt;fx.globalAlpha=1-p*p;fx.beginPath();fx.arc(f.x,f.y,f.r*(1-p*.5),0,7);fx.lineWidth=f.r*.9;fx.strokeStyle=ink;fx.stroke();fx.fillStyle='#fff';fx.fill();continue}
-    fx.translate(f.x,f.y-p*18);fx.rotate(f.rot);
-    const s=p<.12?.5+.75*(p/.12):p<.22?1.25-.25*((p-.12)/.1):1;fx.scale(s,s);fx.transform(1,0,-.14,1,0,0);
-    fx.globalAlpha=p>.75?(1-p)/.25:1;fx.font=`900 ${f.size}px ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI Black","Segoe UI",Roboto,sans-serif`;
-    fx.textAlign='center';fx.textBaseline='middle';fx.lineJoin='round';fx.strokeStyle=ink;fx.lineWidth=f.size*.24;fx.strokeText(f.s,0,0);fx.fillStyle=f.fill;fx.fillText(f.s,0,0);
+    const ko=f.k==='ko';fx.translate(f.x,f.y-(ko?0:p*18));fx.rotate(f.rot);
+    const s=ko?(f.t<.12?2.8-1.95*(f.t/.12):f.t<.22?.85+.15*((f.t-.12)/.10):p>.92?Math.max(.01,(1-p)/.08):1+.04*(f.t-.22)):p<.12?.5+.75*(p/.12):p<.22?1.25-.25*((p-.12)/.1):1;fx.scale(s,s);fx.transform(1,0,-.14,1,0,0);
+    fx.globalAlpha=!ko&&p>.75?(1-p)/.25:1;fx.font=`900 ${f.size}px ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI Black","Segoe UI",Roboto,sans-serif`;
+    if('letterSpacing'in fx)fx.letterSpacing=ko?f.size*.07+'px':'0px';
+    fx.textAlign='center';fx.textBaseline='middle';fx.lineJoin='round';fx.strokeStyle=ink;fx.lineWidth=f.size*(ko?.30:.24);fx.strokeText(f.s,0,0);
+    if(ko){fx.strokeStyle='#fff';fx.lineWidth=f.size*.13;fx.strokeText(f.s,0,0);f.fill='#e3202e'}
+    fx.fillStyle=f.fill;fx.fillText(f.s,0,0);
   }
   fx.globalAlpha=1;
 }
@@ -654,7 +725,7 @@ for(const t of['touchend','pointerup','click'])addEventListener(t,audioOn,{captu
 const env=(g,t,a,v,d)=>{g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(Math.max(v,.0002),t+a);g.gain.exponentialRampToValueAtTime(.0001,t+a+d)};
 function burst(type,f0,f1,q,vol,a,d,pan=0,delay=0){
   const t=ac.currentTime+delay,s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain(),p=ac.createStereoPanner?ac.createStereoPanner():ac.createGain();
-  s.buffer=noise;f.type=type;f.Q.value=q;f.frequency.setValueAtTime(f0,t);f.frequency.exponentialRampToValueAtTime(f1,t+a+d);if(p.pan)p.pan.value=pan;
+  s.buffer=noise;s.loop=true;f.type=type;f.Q.value=q;f.frequency.setValueAtTime(f0,t);f.frequency.exponentialRampToValueAtTime(f1,t+a+d);if(p.pan)p.pan.value=pan;
   env(g,t,a,vol,d);s.connect(f);f.connect(g);g.connect(p);p.connect(master);s.start(t,Math.random()*.5,a+d+.05);
 }
 const live=()=>opts.sound&&ac&&ac.state==='running';
@@ -662,6 +733,12 @@ function hitSound(tone,p,pan){
   if(!live())return;const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain(),k=tone*rnd(.93,1.07),v=clamp(.45+.3*p,.4,1.1);
   o.frequency.setValueAtTime(165*k,t);o.frequency.exponentialRampToValueAtTime(48*k,t+.11);env(g,t,.003,v,.17+.09*p);o.connect(g);g.connect(master);o.start(t);o.stop(t+.7);
   burst('lowpass',1500*k,260,.7,.85*v,.002,.09,pan);burst('bandpass',2600*k,1300,.9,.42*v,.001,.03,pan);
+}
+function koSound(){ // bụp trầm, vải rách, cát đổ
+  if(!live())return;const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();
+  o.frequency.setValueAtTime(110,t);o.frequency.exponentialRampToValueAtTime(26,t+.5);env(g,t,.004,1.2,.75);o.connect(g);g.connect(master);o.start(t);o.stop(t+1);
+  burst('lowpass',5200,180,.6,1.3,.002,.42);for(let i=0;i<7;i++)burst('bandpass',rnd(1400,3400),rnd(500,1100),1.6,.6,.004,rnd(.05,.12),rnd(-.6,.6),.03+i*rnd(.03,.05));
+  burst('highpass',2600,5200,.4,.26,.18,1.5,0,.12);chainSound(1);
 }
 function whoosh(tone,s,p){if(live())burst('bandpass',380*tone,1500*tone,1.3,.13+.05*p,.05,.08,s*.4)}
 function chainSound(v){if(!live())return;for(let i=0,n=3+Math.round(v*4);i<n;i++)burst('bandpass',rnd(3200,6800),rnd(2800,5200),16,.55*v,.001,rnd(.04,.12),rnd(-.3,.3),i*rnd(.018,.045))}
@@ -846,15 +923,22 @@ function render(){
   const c=project([0,0,0]),sc=glc.width/view.W;
   gl.disable(gl.DEPTH_TEST);gl.useProgram(bgP.p);gl.bindVertexArray(bgVAO);
   gl.uniform2f(bgP.u.uC,c[0]*sc,(view.H-c[1])*sc);gl.uniform2f(bgP.u.uRes,glc.width,glc.height);gl.uniform1f(bgP.u.uRot,game.rot);gl.uniform1f(bgP.u.uHit,REDUCED?0:game.flash);
-  const rg=game.busy?1:Math.pow(game.rage/100,3)*.8;gl.uniform1f(bgP.u.uRage,rg);gl.drawArrays(gl.TRIANGLES,0,3);
+  gl.uniform1f(bgP.u.uRage,game.heat);gl.drawArrays(gl.TRIANGLES,0,3);
   gl.enable(gl.DEPTH_TEST);gl.clear(gl.DEPTH_BUFFER_BIT);
 
-  const bm=mat(bag.M.slice(0,3),bag.M.slice(3,6),bag.M.slice(6,9),bag.pos),u=bagP.u;
-  gl.useProgram(bagP.p);gl.uniformMatrix4fv(u.uVP,false,view.VP);gl.uniformMatrix4fv(u.uM,false,bm);gl.uniform3fv(u.uCam,view.cam);
-  gl.uniform4fv(u.uD,dents.flatMap(d=>[...d.p,d.a]));gl.uniform3fv(u.uDd,dents.flatMap(d=>d.d));
-  const lb=m3tv(bag.M,[bag.bend[0],0,bag.bend[1]]);gl.uniform2f(u.uBend,lb[0],lb[2]);
-  gl.uniform3fv(u.uGl,hands.flatMap(h=>add(h.pose.pos,mul(h.pose.f,.12))));
-  gl.uniform1i(u.uGrain,0);gl.uniform1i(u.uDecal,1);gl.uniform1i(u.uMode,photo.uMode);gl.uniform4fv(u.uBox,photo.box);draw(bagMesh);
+  const bm=mat(bag.M.slice(0,3),bag.M.slice(3,6),bag.M.slice(6,9),bag.pos);
+  const useBag=(pr,m)=>{const u=pr.u;gl.useProgram(pr.p);gl.uniformMatrix4fv(u.uVP,false,view.VP);gl.uniformMatrix4fv(u.uM,false,m);gl.uniform3fv(u.uCam,view.cam);
+    gl.uniform3fv(u.uGl,hands.flatMap(h=>add(h.pose.pos,mul(h.pose.f,.12))));
+    gl.uniform1i(u.uGrain,0);gl.uniform1i(u.uDecal,1);gl.uniform1i(u.uMode,photo.uMode);gl.uniform4fv(u.uBox,photo.box);return u};
+  if(ko.on){
+    const u=useBag(shardP,bm);gl.uniform1i(u.uTorn,1);gl.uniform3fv(u.uHit,ko.hit);gl.uniform1f(u.uT,0);draw(stumpMesh);
+    gl.uniformMatrix4fv(u.uM,false,ko.M);gl.uniform1f(u.uT,ko.t+.02);draw(shardMesh);
+    const d=sandP.u;gl.useProgram(sandP.p);gl.uniformMatrix4fv(d.uVP,false,view.VP);gl.uniformMatrix4fv(d.uM,false,ko.M);gl.uniform1f(d.uT,ko.t);gl.uniform3fv(d.uHit,ko.hit);
+    gl.uniform1f(d.uPx,glc.height*view.k/(2*view.tan));gl.uniform1i(d.uDust,0);gl.bindVertexArray(sandMesh.vao);gl.drawArrays(gl.POINTS,0,SAND);
+  }else{
+    const u=useBag(bagP,bm);gl.uniform1i(u.uTorn,0);gl.uniform4fv(u.uD,dents.flatMap(d=>[...d.p,d.a]));gl.uniform3fv(u.uDd,dents.flatMap(d=>d.d));
+    const lb=m3tv(bag.M,[bag.bend[0],0,bag.bend[1]]);gl.uniform2f(u.uBend,lb[0],lb[2]);draw(bagMesh);
+  }
 
   if(stars.length){ // sao va chạm: đè lên bao nhưng nằm sau găng
     gl.disable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.useProgram(starP.p);gl.bindVertexArray(bgVAO);
@@ -865,9 +949,9 @@ function render(){
 
   const o=objP.u;gl.useProgram(objP.p);gl.uniformMatrix4fv(o.uVP,false,view.VP);gl.uniform3fv(o.uCam,view.cam);gl.uniform1i(o.uGrain,0);
   // xích
-  gl.uniform1i(o.uKind,2);const links=[],pv=[0,HALF+CHAIN,0],up=norm(sub(pv,bag.top)),sw=add(bag.top,add(mul(up,SWIVEL*.6),m3v(bag.T,[0,SWIVEL*.4,0]))),slack=Math.sqrt(bag.y)*.22;
+  gl.uniform1i(o.uKind,2);const links=[],pv=[0,HALF+CHAIN+bag.lift,0],up=norm(sub(pv,bag.top)),sw=add(bag.top,add(mul(up,SWIVEL*.6),m3v(bag.T,[0,SWIVEL*.4,0]))),slack=Math.sqrt(bag.y)*.22;
   for(let i=0;i<4;i++){const a=Math.PI/4+i*Math.PI/2;chain(add(bag.pos,m3v(bag.M,[Math.sin(a)*(BR-.07),HALF,Math.cos(a)*(BR-.07)])),sw,slack*.4*Math.cos(a),links)}
-  chain(sw,pv,slack,links);chain(pv,[0,4.6,0],0,links);
+  chain(sw,pv,slack,links);chain(pv,[0,4.6+bag.lift,0],0,links);
   gl.bindVertexArray(linkMesh.vao);for(const m of links){gl.uniformMatrix4fv(o.uM,false,m);gl.drawElements(gl.TRIANGLES,linkMesh.n,gl.UNSIGNED_INT,0)}
   const ball=(p,r)=>{gl.uniformMatrix4fv(o.uM,false,mat([r,0,0],[0,r,0],[0,0,r],p));draw(ballMesh)};ball(sw,.034);
   // tay và găng
@@ -877,6 +961,10 @@ function render(){
     const tube=(a,b,r)=>{const d=sub(b,a),z=norm(d),x=norm(cross([0,1,.01],z)),y=cross(z,x);gl.uniformMatrix4fv(o.uM,false,mat(mul(x,r),mul(y,r),d,a));draw(armMesh)};
     tube(w,el,ar);ball(el,ar*1.01);tube(el,sh,ar);
     gl.uniform1i(o.uKind,0);gl.uniformMatrix4fv(o.uM,false,gloveMat(h));draw(gloveMesh);
+  }
+  if(ko.on){ // bụi mờ phủ lên sau cùng
+    gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.useProgram(sandP.p);gl.uniform1i(sandP.u.uDust,1);
+    gl.bindVertexArray(sandMesh.vao);gl.drawArrays(gl.POINTS,SAND,DUST);gl.depthMask(true);gl.disable(gl.BLEND);
   }
 }
 
@@ -898,9 +986,10 @@ function tick(now){
   game.time+=dt;
   for(const e of game.script)e.t-=raw;while(game.script.length&&game.script[0].t<=0)game.script.shift().fn();
   acc+=dt;while(acc>1/240){stepBag(1/240);acc-=1/240}
-  poseBag();
+  stepLift(dt);poseBag();if(ko.on)ko.t+=dt;
   const decay=Math.exp(-raw*9);game.shake*=decay;game.flash*=Math.exp(-raw*8);game.lean*=Math.exp(-raw*6);
-  game.spin=lerp(game.spin,game.busy?1.6:.035,1-Math.exp(-raw*3));if(!REDUCED)game.rot+=game.spin*raw;
+  game.spin=lerp(game.spin,game.busy&&!bag.move?1.6:.035,1-Math.exp(-raw*3));if(!REDUCED)game.rot+=game.spin*raw;
+  game.heat=lerp(game.heat,game.busy&&!bag.move?1:Math.pow(game.rage/100,3)*.8,1-Math.exp(-raw*7));
   const s=opts.shake?game.shake*.05:0,t=now*.001;
   view.cam=[game.lean*.05+Math.sin(t*71)*s,Math.sin(t*89+1)*s,5-Math.min(game.flash,1)*(opts.shake?.10:0)];view.roll=opts.shake?game.lean*-.018:0;
   updateView(raw);
