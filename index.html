@@ -641,7 +641,7 @@ function drawFx(dt){
 let ac=null,master,noise;
 function audioOn(){
   if(!opts.sound)return;
-  if(ac){if(ac.state!=='running')ac.resume();return}
+  if(ac){if(ac.state!=='running')ac.resume().catch(()=>{});return}
   const C=window.AudioContext||window.webkitAudioContext;if(!C)return;ac=new C();
   const comp=ac.createDynamicsCompressor();comp.threshold.value=-14;comp.ratio.value=5;comp.attack.value=.002;comp.release.value=.12;
   master=ac.createGain();master.gain.value=.9;master.connect(comp);comp.connect(ac.destination);
@@ -649,6 +649,8 @@ function audioOn(){
   const ir=ac.createBuffer(2,sr*.42,sr);for(let c=0;c<2;c++){const b=ir.getChannelData(c);for(let i=0;i<b.length;i++)b[i]=(Math.random()*2-1)*Math.pow(1-i/b.length,3.2)}
   const rv=ac.createConvolver();rv.buffer=ir;const g=ac.createGain();g.gain.value=.16;master.connect(rv);rv.connect(g);g.connect(comp);
 }
+// Chạm màn hình: trình duyệt chỉ cho bật tiếng khi nhấc ngón tay, không phải lúc vừa chạm
+for(const t of['touchend','pointerup','click'])addEventListener(t,audioOn,{capture:true,passive:true});
 const env=(g,t,a,v,d)=>{g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(Math.max(v,.0002),t+a);g.gain.exponentialRampToValueAtTime(.0001,t+a+d)};
 function burst(type,f0,f1,q,vol,a,d,pan=0,delay=0){
   const t=ac.currentTime+delay,s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain(),p=ac.createStereoPanner?ac.createStereoPanner():ac.createGain();
