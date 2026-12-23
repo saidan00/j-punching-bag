@@ -12,6 +12,7 @@ Mở `index.html` bằng Chrome, Edge, Firefox hoặc Safari là chơi, không c
 | Đấm bụng | `V` | `N` |
 
 `Space`: bung hết sức, dùng được khi thanh nộ đầy. Trước cú cuối có một cảnh anime ngắn với câu 「お前はもう死んでいる」 (bấm `Space` lần nữa để bỏ qua; trong Cài đặt có thể tắt riêng chữ và câu nói tiếng Nhật cho cú kết nhanh hơn, đổi câu thoại bằng file của bạn, hoặc tắt hẳn cảnh này), rồi K.O làm bao nổ tung và có bao mới thả xuống. Đổi phím ở nút Cài đặt góc trên bên phải.
+Trong Cài đặt có hai bộ âm thanh: nặng và nổ lớn, hoặc nhẹ như bản đầu.
 Bấm chuột hoặc chạm thẳng vào bao thì đấm đúng chỗ đó. Trên điện thoại có sẵn nút cảm ứng.
 
 ## Ảnh trên bao
