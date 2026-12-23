@@ -16,7 +16,7 @@ Bấm chuột hoặc chạm thẳng vào bao thì đấm đúng chỗ đó. Trê
 
 ## Ảnh trên bao
 
-Bấm **Ảnh lên bao**, kéo thả file vào trang, hoặc copy ảnh rồi `⌘V` / `Ctrl+V`. Ảnh lưu ngay trong trình duyệt, không gửi đi đâu.
+Bấm **Tải ảnh lên**, kéo thả file vào trang, hoặc copy ảnh rồi `⌘V` / `Ctrl+V`. Ảnh lưu ngay trong trình duyệt, không gửi đi đâu.
 
 ## Chơi trên điện thoại
 
