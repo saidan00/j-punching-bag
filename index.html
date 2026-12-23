@@ -92,6 +92,7 @@ h2{font-size:18px;font-weight:800;letter-spacing:-.01em}
 .btn.main{background:var(--ink);color:#fff}.btn.main:hover{background:#322b56}
 .btn.sm{flex:none;min-height:38px;font-size:14px;white-space:nowrap}
 .opt .row{flex:none}
+.opt:has(:disabled){opacity:.45}
 .note button{font:inherit;font-weight:700;color:var(--red-deep);text-decoration:underline;padding:4px 0}
 .btn.quiet{background:none;color:var(--red-deep);flex:none;padding:0 4px}
 .seg{display:flex;background:#e2e0f8;border-radius:12px;padding:4px}
@@ -172,7 +173,8 @@ body.cut .score,body.cut .tools,body.cut #pads{opacity:0}
     <label class="opt">Rung màn hình khi đấm<input type="checkbox" id="optShake"></label>
     <label class="opt">Chữ BỐP, BINH, HỰ<input type="checkbox" id="optWords"></label>
     <label class="opt">Cảnh anime trước cú K.O<input type="checkbox" id="optCut"></label>
-    <div class="opt"><span>Câu thoại anime</span><div class="row"><button class="btn sm" id="voicePlay">Nghe thử</button><button class="btn sm" id="voicePick">Chọn file</button></div></div>
+    <label class="opt">Chữ và câu nói tiếng Nhật<input type="checkbox" id="optLine"></label>
+    <div class="opt" id="voiceRow"><span>Câu thoại anime</span><div class="row"><button class="btn sm" id="voicePlay">Nghe thử</button><button class="btn sm" id="voicePick">Chọn file</button></div></div>
     <p class="note" id="voiceNote"></p>
     <input type="file" id="voiceFile" accept="audio/*,video/mp4,video/quicktime" hidden>
   </section>
@@ -214,7 +216,7 @@ const KINDS={
   upper:   {out:.16,back:.27,V:4.8,ang:.10,y:.0, tone:.78},
   body:    {out:.125,back:.22,V:4.2,ang:.5,y:-.62,tone:.7}
 };
-const opts=Object.assign({sound:true,shake:!REDUCED,words:true,cut:!REDUCED,pads:'auto'},store.get('opts',{}));
+const opts=Object.assign({sound:true,shake:!REDUCED,words:true,cut:!REDUCED,line:true,pads:'auto'},store.get('opts',{}));
 const defaults=()=>Object.fromEntries(ACTIONS.map(a=>[a.id,a.key]));
 const binds=Object.assign(defaults(),store.get('binds',{}));
 
@@ -386,7 +388,7 @@ void main(){
   c=mix(c,vec3(.106,.09,.188),smoothstep(-w,w,d)); float al=smoothstep(w,-w,d-.045)*uS.w; o=vec4(c*al,al);
 }`;
 /* Cảnh anime cắt ngang trước cú K.O: vẽ hoàn toàn bằng shader. Cảnh 1 là đôi mắt, cảnh 2 là nắm đấm lao vào màn hình */
-const CUT_B=.80; // giây dành cho nắm đấm; cảnh mắt dài bao nhiêu là theo câu thoại (cut.a)
+const CUT_A=.64,CUT_B=.80; // giây dành cho đôi mắt khi không có câu thoại, và cho nắm đấm. Có câu thoại thì cảnh mắt dài theo câu đó (cut.a)
 const CUT_LIB=`#version 300 es
 precision highp float; out vec4 o; uniform vec2 uRes,uBand; uniform float uT,uA,uK; // uA: lúc chuyển sang nắm đấm, uK: nhịp nhấn ở chữ 死
 float h1(float n){return fract(sin(n*127.1+.7)*43758.5453);}
@@ -422,7 +424,7 @@ vec3 blaze(vec2 p,float t,float sd){ // nền sau nắm đấm: quầng đỏ b�
   return ramp(clamp(I,0.,1.))+sparks(p,t);
 }
 vec3 eyes(vec2 p,float t,float sd,float asp){
-  p*=max(1.,1.42/asp)/(1.+.05*t+.14*uK); p+=(vec2(h1(sd),h1(sd+3.))-.5)*(.010+.060*uK); p=rot(-.05)*p; p.y+=.035;
+  p*=max(1.,1.42/asp)/(1.+.15*t/A+.14*uK); p+=(vec2(h1(sd),h1(sd+3.))-.5)*(.010+.060*uK); p=rot(-.05)*p; p.y+=.035;
   float sx=abs(p.x),xx=(sx-.135)/.47,cx=clamp(xx,0.,1.),bow=sin(3.1416*cx);
   float I=.15+.24*smoothstep(-.7,.9,p.x+.35*p.y)+.12*(fb(p*vec2(3.,6.)+2.)-.5);
   I*=1.-.80*exp(-pow((sx-.36)/.30,2.)-pow((p.y-.08)/.14,2.));                                   // hốc mắt
@@ -796,9 +798,9 @@ function unleash(){
   t+=.12;game.script.push({t,fn:()=>{throwPunch(Rt,'straight',{power:3.1,speed:1.75,force:true,final:true,aim:{ang:0,y:.30}});if(opts.cut)startCut();else game.slow=.34}});
 }
 const LINE=[['お',.13],['前',.30],['は',.62],['も',1.12],['う',1.30],['死',1.76],['ん',1.98],['で',2.22],['い',2.40],['る',2.58]],LINE_LEN=3.0; // chữ và lúc hiện, khớp với giọng có sẵn
-const cut={on:false,t:0,a:LINE_LEN,k:0,scale:1,shi:0,said:0,flare:false,fist:false,src:null};
+const cut={on:false,line:true,t:0,a:LINE_LEN,k:0,scale:1,shi:0,said:0,flare:false,fist:false,src:null};
 function startCut(){
-  const v=opts.sound&&voice.buf;cut.a=v?(voice.custom?clamp(voice.dur+.12,1.5,4.8):LINE_LEN):2.3;cut.scale=cut.a/LINE_LEN;cut.shi=LINE[5][1]*cut.scale;
+  const line=cut.line=opts.line,v=line&&opts.sound&&voice.buf;cut.a=!line?CUT_A:v?(voice.custom?clamp(voice.dur+.12,1.5,4.8):LINE_LEN):2.3;cut.scale=cut.a/LINE_LEN;cut.shi=line?LINE[5][1]*cut.scale:Infinity;
   Object.assign(cut,{on:true,t:0,k:0,said:0,flare:false,fist:false,src:null});game.slow=.10;document.body.classList.add('cut');cutSound();if(v)cut.src=playVoice();
 }
 function skipCut(){if(cut.t<cut.a+CUT_B-.26){cut.a=cut.t-CUT_B+.26;cut.flare=cut.fist=true}if(cut.src)cut.src.fade()}
@@ -853,7 +855,7 @@ function spawnFx(w,p,c,gp){
 let fxDirty=false;fxc.lang='ja';
 const JP='900 $px "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP","Noto Serif CJK JP","MS PMincho",serif';
 function drawLine(){ // màn hình ngang: hai cột dọc hai bên mắt (đọc từ phải sang); màn hình dọc: hai hàng dưới khung
-  if(cut.t>=cut.a)return;const W=view.W,H=view.H,bh=2*Math.min(H*.37,W*.44),cy=H*.48,asp=W/bh,wide=asp>1.65,step=Math.floor(cut.t*15);
+  if(!cut.line||cut.t>=cut.a)return;const W=view.W,H=view.H,bh=2*Math.min(H*.37,W*.44),cy=H*.48,asp=W/bh,wide=asp>1.65,step=Math.floor(cut.t*15);
   const side=(asp/2-.64)*bh,size=wide?Math.min(bh*.158,side*.74):Math.min(W*.165,(H-cy-bh/2)/2.9);
   LINE.forEach(([ch,at],i)=>{
     const e=cut.t-at*cut.scale;if(e<0)return;const r=i%5,col=i<5?0:1,big=ch==='死';let x,y;
@@ -1173,12 +1175,15 @@ dlg.addEventListener('close',()=>{waiting=null});
 dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
 $('#resetKeys').onclick=()=>{waiting=null;Object.assign(binds,defaults());store.set('binds',binds);renderKeys()};
 $('#padMode').onclick=e=>{const v=e.target.dataset.v;if(v){opts.pads=v;saveOpts();applyInput()}};
-for(const[id,k]of[['#optShake','shake'],['#optWords','words'],['#optCut','cut']]){$(id).checked=opts[k];$(id).onchange=e=>{opts[k]=e.target.checked;saveOpts()}}
+for(const[id,k]of[['#optShake','shake'],['#optWords','words'],['#optCut','cut'],['#optLine','line']]){$(id).checked=opts[k];$(id).onchange=e=>{opts[k]=e.target.checked;saveOpts();syncLine()}}
+function syncLine(){ // câu thoại chỉ có nghĩa khi có cảnh anime, chọn giọng chỉ có nghĩa khi có câu thoại
+  const on=opts.cut&&opts.line;$('#optLine').disabled=!opts.cut;$('#voiceRow').hidden=$('#voiceNote').hidden=!on;if(!on&&previewing){previewing.fade(.05);previewing=null}
+}
 function syncVoice(){
   const n=$('#voiceNote');n.textContent=voice.custom?`Đang dùng file của bạn: ${voice.custom}. `:'Đang dùng giọng có sẵn. File bạn chọn chỉ nằm trong máy bạn.';
   if(voice.custom){const b=document.createElement('button');b.textContent='Về giọng có sẵn';b.onclick=()=>{idb('readwrite',s=>s.delete('voice')).catch(()=>{});if(voice.own)useVoice(voice.own);else voice.buf=voice.custom=null;syncVoice()};n.append(b)}
 }
-let previewing=null;
+let previewing=null;syncLine();
 const preview=()=>{if(previewing)previewing.fade(.05);previewing=playVoice()};
 $('#voicePlay').onclick=async()=>{if(!opts.sound){toast('Đang tắt âm thanh, bật lại ở góc trên bên phải nhé');return}audioOn();for(let i=0;i<40&&!(voice.buf&&live());i++)await new Promise(r=>setTimeout(r,50));preview()};
 $('#voicePick').onclick=()=>$('#voiceFile').click();
