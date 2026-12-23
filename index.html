@@ -194,7 +194,7 @@ body.cut .score,body.cut .tools,body.cut #pads{opacity:0}
     <button class="btn" id="resetKeys" style="margin-top:8px;width:100%">Về phím mặc định</button></section>
   <section>
     <div class="opt"><span id="padL">Nút cảm ứng</span><div class="seg" id="padMode" role="group" aria-labelledby="padL"><button data-v="auto">Tự động</button><button data-v="touch">Hiện</button><button data-v="keys">Ẩn</button></div></div>
-    <label class="opt">Âm thanh<select id="optKit"><option value="skin">Nặng, nổ lớn</option><option value="dbz">Kiểu Dragon Ball</option><option value="first">Nhẹ (bản đầu)</option></select></label>
+    <label class="opt">Âm thanh<select id="optKit"><option value="dbz">Kiểu Dragon Ball</option><option value="skin">Nặng, nổ lớn</option><option value="first">Nhẹ (bản đầu)</option></select></label>
     <label class="opt">Rung màn hình khi đấm<input type="checkbox" id="optShake"></label>
     <label class="opt">Chữ BỐP, BINH, HỰ<input type="checkbox" id="optWords"></label>
   </section>
@@ -236,7 +236,7 @@ const KINDS={
   upper:   {out:.16,back:.27,V:4.8,ang:.10,y:.0, tone:.78},
   body:    {out:.125,back:.22,V:4.2,ang:.5,y:-.62,tone:.7}
 };
-const opts=Object.assign({sound:true,shake:!REDUCED,words:true,line:true,kit:'skin',pads:'auto'},store.get('opts',{}));
+const opts=Object.assign({sound:true,shake:!REDUCED,words:true,line:true,kit:'dbz',pads:'auto'},store.get('opts',{}));
 if(!opts.fin)opts.fin=opts.cut===false||(REDUCED&&opts.cut!==true)?'none':'punch';delete opts.cut; // bản cũ chỉ có công tắc bật tắt cảnh anime
 const defaults=()=>Object.fromEntries(ACTIONS.map(a=>[a.id,a.key]));
 const binds=Object.assign(defaults(),store.get('binds',{}));
@@ -1124,7 +1124,7 @@ dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
 $('#resetKeys').onclick=()=>{waiting=null;Object.assign(binds,defaults());store.set('binds',binds);renderKeys()};
 $('#padMode').onclick=e=>{const v=e.target.dataset.v;if(v){opts.pads=v;saveOpts();applyInput()}};
 for(const[id,k]of[['#optShake','shake'],['#optWords','words'],['#optLine','line']]){$(id).checked=opts[k];$(id).onchange=e=>{opts[k]=e.target.checked;saveOpts();syncFin()}}
-$('#optKit').value=['first','dbz'].includes(opts.kit)?opts.kit:'skin';
+if(!['dbz','skin','first'].includes(opts.kit))opts.kit='dbz';$('#optKit').value=opts.kit;
 $('#optKit').onchange=async e=>{ // đổi xong đấm thử ba cú cho nghe
   opts.kit=e.target.value;saveOpts();queueKit(opts.kit);if(!opts.sound){toast('Đang tắt âm thanh, bật lại ở góc trên bên phải nhé');return}
   audioOn();if(opts.kit==='dbz')await loadPack();['straight','hook','upper'].forEach((k,i)=>setTimeout(()=>hitSound(k,.9,0),80+i*300));

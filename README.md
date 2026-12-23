@@ -27,7 +27,7 @@ Chọn trong Cài đặt, bấm **Xem thử** để xem ngay mà không cần đ
 Muốn thêm đòn mới: trong `index.html`, tìm mục `FINISHER`, viết thêm một khối `addFinisher({...})` theo mẫu và thêm ảnh vào `FIN_IMG`.
 
 ## Âm thanh
-Trong Cài đặt có ba bộ âm thanh: nặng và nổ lớn, kiểu Dragon Ball, hoặc nhẹ như bản đầu.
+Trong Cài đặt có ba bộ âm thanh: kiểu Dragon Ball (mặc định), nặng và nổ lớn, hoặc nhẹ như bản đầu.
 
 ## Ảnh trên bao
 
