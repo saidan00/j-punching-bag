@@ -20,7 +20,7 @@ const LANG={
     story:{wooden:{enter:'Ngày nào cũng như ngày nào. Nó đứng đó lâu rồi.',two:'Nó không muốn bạn thay đổi.',beaten:'Gỗ nứt rồi. Mai thử đi đường khác nhé.',lost:'Đứng dậy được là đã khác hôm qua.'}}, // four lines per boss, docs/story.md
     endWin:'Đã hạ {0}!',endRank:'Hạng {0}',endParry:'Parry',endPerfect:'{0} lần chuẩn',endHealth:'Máu còn lại',endTime:'Thời gian',endRecord:'Kỷ lục mới',endGift:'Mở khoá {0}',endGiftNote:'Từ giờ dùng được thế này trong Duel',endNext:'Boss tiếp theo',endAgain:'Đánh lại',endMap:'Chọn boss khác',lostAgain:'Thử lại',lostBack:'Trở về',learnSkip:'Bỏ qua',learnNext:'Tiếp',learnGo:'Bắt đầu',learnDone:'Xong',learnAgain:'Xem hướng dẫn đấu boss',
     lessons:{wooden:{ // title, main sentence, second sentence. {0}: the guard button, {1}: the dodge button
-      tells:['Nhìn màu để biết đòn','Xanh là đòn nhanh, đỏ là đòn nặng: hãy đỡ nó. Vàng là đòn vồ: hãy né nó.','Nắm tay boss sáng lên từ lúc lấy đà, rồi loé một cái ngay trước khi đánh.'],
+      tells:['Nhìn màu để biết đòn','Xanh là đòn nhanh, đỏ là đòn nặng: hãy đỡ nó. Vàng là đòn không đỡ được: hãy né nó.','Nắm tay boss sáng lên từ lúc lấy đà, rồi loé một cái ngay trước khi đánh.'],
       parry:['Đỡ đúng lúc chạm','Bấm {0} ngay khi nắm tay chạm tới để parry: không mất máu, boss lung lay.','Đòn đỏ phải bấm thật chuẩn: sớm hay trễ một chút là chỉ đỡ được, rất tốn sức.'],
       grab:['Đòn vồ phải né','Màn hình xám đi, hai tay dang rộng: đỡ hay parry đều bị tóm.','Chờ tay vồ tới mới bấm {1}. Né sát nút thì boss hụt đà, hở sườn lâu.'],
       dodge:['Đừng né mọi thứ','Đòn đỏ không né được: phải đỡ hoặc parry.','Né còn tốn sức và chưa kịp thủ lại ngay. Gặp chuỗi đòn thì parry từng cú.'],
@@ -74,7 +74,7 @@ const LANG={
     story:{wooden:{enter:'Every day the same. It has stood here a while.',two:'It does not want you to change.',beaten:'The wood cracked. Take another road tomorrow.',lost:'Getting up already beats yesterday.'}},
     endWin:'{0} is down!',endRank:'Rank {0}',endParry:'Parries',endPerfect:'{0} perfect',endHealth:'Health left',endTime:'Time',endRecord:'New record',endGift:'{0} unlocked',endGiftNote:'You can now use this stance against bosses',endNext:'Next boss',endAgain:'Fight again',endMap:'Other bosses',lostAgain:'Try again',lostBack:'Go back',learnSkip:'Skip',learnNext:'Next',learnGo:'Start',learnDone:'Done',learnAgain:'Watch the boss tutorial',
     lessons:{wooden:{
-      tells:['The color tells the attack','Blue is quick, red is heavy: block it. Yellow is a grab: dodge it.','Its fist glows from the wind-up, then flashes right before it strikes.'],
+      tells:['The color tells the attack','Blue is quick, red is heavy: block it. Yellow cannot be blocked: dodge it.','Its fist glows from the wind-up, then flashes right before it strikes.'],
       parry:['Guard as it lands','Press {0} right as the fist arrives to parry: you lose nothing and it staggers.','Red needs perfect timing: a little early or late only blocks it, at a high cost in stamina.'],
       grab:['A grab must be dodged','The screen turns gray and its arms spread wide: guarding or parrying gets you caught.','Wait for the hands to come, then press {1}. Cut it close and it stumbles, open for longer.'],
       dodge:['Do not dodge everything','A red attack cannot be dodged: block or parry it.','A dodge also costs stamina and leaves you unguarded for a moment. Parry every hit of a combo.'],
