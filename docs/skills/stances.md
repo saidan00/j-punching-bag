@@ -9,7 +9,7 @@ Every stance fills the same four buttons (see [controls.md](../rules/controls.md
 |---|---|---|
 | **Boxing** (`boxing`) | Gloves, four punches. The default, always loaded | From the start |
 | **Bare Knuckle** (`knuckle`) | ★ A look of Boxing: sculpted bare fists, a tight guard on both sides of the target. Same moves, power, sounds and keys | With Boxing |
-| **Spirit Weaving** (`weaving`) | Bare hands form seals, spells fly from hand to target, each leaves its own mark | Beating boss 1 today, ★ boss 2 once it is built |
+| **Spirit Weaving** (`weaving`) | Bare hands form seals, spells fly from hand to target, each leaves its own mark | ★ Beating boss 2 |
 
 In Mayhem all of them are open. The Sword stance is only planned: [plan.md](../plan.md#sword-stance-n4).
 

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { lockedStances, readProgress, stateOf, win } from './progress.ts';
+import { giftOf, lockedStances, readProgress, stateOf, win } from './progress.ts';
 
 const LIST = [{ key: 'a', scene: 'x', reward: { stance: 'fire' }, par: 60 }, { key: 'b', scene: 'y', par: 60 }, { key: 'c', reward: { stance: 'sword' }, par: 60 }];
 
@@ -15,6 +15,12 @@ test('bosses open one after another', () => {
 test('a reward stance is locked until that boss is beaten', () => {
   assert.deepEqual(lockedStances(LIST, {}), ['fire', 'sword']);
   assert.deepEqual(lockedStances(LIST, win({}, 'a', 'C', 90).progress), ['sword']);
+});
+
+test('a reward that moved to another boss stays with whoever earned it before', () => {
+  const p = readProgress({ b: { wins: 1, gave: 'fire' } });
+  assert.deepEqual(lockedStances(LIST, p), ['sword']); assert.deepEqual(lockedStances(LIST, win(p, 'b', 'A', 40).progress), ['sword'], 'another win does not lose it');
+  assert.deepEqual([giftOf(LIST[0]!, p), giftOf(LIST[0]!, {})], [undefined, 'fire'], 'it is not given a second time');
 });
 
 test('the best rank and the best time are kept separately', () => {

@@ -9,15 +9,18 @@ float holeEdge(vec3 q,out float a){ // how far outside the edge, negative inside
   a=0.; if(uHo[0].w<=0.)return 9.;
   vec3 D=uHo[1].xyz,X=normalize(cross(vec3(0,1,0),D)); q-=uHo[0].xyz; q-=D*dot(q,D); a=atan(dot(q,cross(D,X)),dot(q,X)); return length(q)-uHo[0].w*holeR(a);
 }
-vec3 holeBurn(vec3 c,float d,float a){ // the armor around the hole, d outside the edge: scorched, a torn lip, cracks of electricity radiating out that cool down
-  vec2 w=vec2(cos(a),sin(a)); float e=uHo[1].w,b=vn(w*9.+d*30.),z=0.,lip=1.-smoothstep(.018,.024,d-.045*pow(vn(w*13.+3.),3.));
+vec3 holeBurn(vec3 c,float d,float a,float lip,vec3 rim,float ember){ // the armor around the hole, d outside the edge: scorched, a torn lip, cracks of electricity radiating out that cool down. lip, rim: where that lip is and its color, it is what the body is made of; ember: how much keeps glowing in the char
+  vec2 w=vec2(cos(a),sin(a)); float e=uHo[1].w,b=vn(w*9.+d*30.),z=0.;
   c=mix(c,mix(vec3(.004,.002,.0015),vec3(.030,.014,.006),smoothstep(.6,.85,b)),1.-smoothstep(.06,.12,d+.09*(vn(w*6.+d*14.)-.5)));
   for(int i=0;i<2;i++){ float f=float(i),N=9.+8.*f,k=(a/6.2831853+.5)*N+(vn(w*3.+d*9.+f*7.)-.5)+(abs(fract(d*13.+f*.4+vn(w*5.))-.5)-.25)*1.3,ln=(.32-.13*f)*(.45+.75*h1(mod(floor(k),N)+f*20.)),t=.007*(1.-d/ln)+.001;
     z=max(z,(1.-smoothstep(t,t+.005,abs(fract(k)-.5)/N*6.2831853*(d+uHo[0].w)))*step(d,ln)); }
   c=mix(c,vec3(.008,.004,.003),z*.8);
   c+=(vec3(.10,.50,1.)*z*1.7+vec3(.6,.85,1.)*z*max(e-.35,0.)+vec3(.03,.22,.9)*exp(-d*22.)*.6)*min(e,1.4)*(1.-lip);
-  c=mix(c,mix(vec3(.16,.060,.015),vec3(.85,.52,.21),vn(w*31.+d*40.))+vec3(.1,.4,1.)*.35*min(e,1.),lip); // the splintered lip, bare wood
-  return c+vec3(.9,.22,.02)*exp(-abs(d-.035)*70.)*smoothstep(.45,.8,b)*(1.-.5*min(e,1.))*.9; // embers left in the char
+  c=mix(c,rim,lip);
+  return c+vec3(.9,.22,.02)*exp(-abs(d-.035)*70.)*smoothstep(.45,.8,b)*(1.-.5*min(e,1.))*.9*ember; // embers left in the char
+}
+vec3 holeBurn(vec3 c,float d,float a){ // in wood: a splintered lip
+  vec2 w=vec2(cos(a),sin(a)); return holeBurn(c,d,a,1.-smoothstep(.018,.024,d-.045*pow(vn(w*13.+3.),3.)),mix(vec3(.16,.060,.015),vec3(.85,.52,.21),vn(w*31.+d*40.))+vec3(.1,.4,1.)*.35*min(uHo[1].w,1.),1.);
 }
 float holeSkin(vec3 q,vec3 c,vec3 r){vec2 u=(q.xy-c.xy)/r.xy; return r.z*sqrt(max(1.-dot(u,u),0.));}
 vec3 holeWall(vec3 q,vec3 n,float a){ // the inside of the hole: splintered wood, the grain running along the axis, burnt black at both mouths

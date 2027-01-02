@@ -124,7 +124,7 @@
   </section>
   <section id="mEnd" hidden>
     <div><h2 id="endTitle"></h2><p class="tale" id="endLine"></p></div>
-    <div class="endBody"><i class="rank big" id="endRank" role="img"></i><ul id="endList"></ul></div>
+    <div class="endBody"><div class="endMark"><i class="rank big" id="endRank" role="img"></i><small id="endMode"></small></div><ul id="endList"></ul></div>
     <div id="endGift" hidden></div>
     <div class="row"><button class="btn main" id="endNext" data-t="endNext"></button><button class="btn main" id="endAgain" data-t="endAgain"></button><button class="btn" data-back data-t="endMap"></button></div>
   </section>
@@ -132,7 +132,7 @@
     <header><span id="learnStep"></span><button class="btn" id="learnSkip" data-back data-t="learnSkip"></button></header>
     <h2 id="learnT"></h2><p id="learnMain"></p><p id="learnMore"></p>
     <div class="track" aria-hidden="true"><u></u><i></i></div>
-    <div id="learnKeys" aria-hidden="true"><span data-k="guard"></span><span data-k="dodge"></span></div>
+    <div id="learnKeys" aria-hidden="true"><span data-k="guard"></span><span data-k="dodge"></span><span data-k="quick"></span><span data-k="heavy"></span></div>
     <div class="row"><button class="btn" id="learnPrev" data-t="back"></button><button class="btn main" id="learnNext"></button></div>
   </section>
   <section id="mLost" hidden>
@@ -163,6 +163,8 @@
   <div><section>
     <div class="opt"><span id="langL" data-t="lang"></span><div class="seg" id="langs" role="group" aria-labelledby="langL"></div></div>
     <label class="opt"><span data-t="sound"></span><input type="checkbox" id="optSound"></label>
+    <div class="opt"><span id="diffL" data-t="diff"></span><div class="seg" id="diffs" role="group" aria-labelledby="diffL" aria-describedby="diffNote"></div></div>
+    <p class="note" id="diffNote" data-t="diffNote"></p>
   </section></div>
   <div><section>
     <div class="opt"><span id="padL" data-t="pads"></span><div class="seg" id="padMode" role="group" aria-labelledby="padL"><button data-v="auto" data-t="padsAuto"></button><button data-v="touch" data-t="padsShow"></button><button data-v="keys" data-t="padsHide"></button></div></div>

@@ -26,7 +26,7 @@ Front end and Supabase only, no server of our own. Done and tried on real device
 |---|---|---|
 | Profile | Name, picture chosen from the ones in the game. No uploads | The newest change |
 | Progress | `progress` (per boss: wins, rank, best time), `best` (longest combo), `taught` (tutorials seen) | Merged: the better result wins, wins add up |
-| Settings of the player | Language, sound, screen shake, hit words, text of Punch Seriously, stance, the two stances of a duel, three finishers, `binds`, `padBinds` | The newest change. Each setting on its own; a key layout is always taken whole |
+| Settings of the player | Language, sound, difficulty, screen shake, hit words, text of Punch Seriously, stance, the two stances of a duel, three finishers, `binds`, `padBinds` | The newest change. Each setting on its own; a key layout is always taken whole |
 | This device only | Smooth edges, button style, show attack and finisher buttons, vibration, photo on the bag with `photoCfg` | Never sent |
 
 The photo stays on the device because the README promises it is not sent anywhere.

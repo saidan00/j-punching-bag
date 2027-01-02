@@ -61,6 +61,6 @@ test('one failing listener does not block the others, even when onError also fai
 test('emitAll puts the rules\' events into the queue', () => {
   const q = new EventQueue(() => {}), got: number[] = [];
   q.on('round-start', d => got.push(d.round));
-  emitAll(q, [{ type: 'round-start', data: { round: 3 } }]); q.flush();
+  emitAll(q, [{ type: 'round-start', data: { round: 3, mode: 'leisure' } }]); q.flush();
   assert.deepEqual(got, [3]);
 });

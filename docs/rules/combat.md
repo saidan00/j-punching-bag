@@ -1,9 +1,9 @@
 # Rules of a fight
 
 **Read when:** you change how a fight plays: attacks, parry, dodge, stamina, posture, hype, ranking, the boss's behavior.
-**Code:** `src/combat/rules.ts` (numbers every fight shares, in `TUNING`), `src/combat/foes.ts` (the numbers of each boss, one sheet each in `FOES`), `src/combat/score.ts` (numbers in `SCORE`), `src/combat/bots.ts`. How a boss shows all this: [boss.md](../code/boss.md#the-fight).
+**Code:** `src/combat/rules.ts` (numbers every fight shares, in `TUNING`), `src/combat/modes.ts` (numbers of each difficulty, one row each in `MODES`), `src/combat/foes.ts` (the numbers of each boss, one sheet each in `FOES`), `src/combat/score.ts` (numbers in `SCORE`), `src/combat/bots.ts`. How a boss shows all this: [boss.md](../code/boss.md#the-fight).
 
-Everything here is in the game. What is only planned (difficulty modes, elements) is in [plan.md](../plan.md). ★ marks a decision of the project owner: do not change it without asking. Numbers are named, not copied: look them up in `TUNING`, or in the boss's sheet for its health, attacks, combos, guard, grab and speed.
+Everything here is in the game. What is only planned (elements) is in [plan.md](../plan.md). ★ marks a decision of the project owner: do not change it without asking. Numbers are named, not copied: look them up in `TUNING` and `MODES`, or in the boss's sheet for its health, attacks, combos, guard, grab and speed.
 
 ## The goal
 
@@ -22,7 +22,7 @@ Every attack is `fast`, `heavy` or `grab`. A player's move is heavy when its `KI
 | The player hits | While the boss | Result |
 |---|---|---|
 | Any | is attacking | An ordinary hit. ★ **Nothing interrupts an attack,** on any boss (2027-01-02) |
-| Any | is raising its guard (`guard.deflect`, only boss 2) | ★ **Deflected:** no damage, both hands thrown back, the counterattack at once |
+| Any | is raising its guard (`guard.deflect`, only boss 2, ★ in both phases) | ★ **Deflected:** no damage, both hands thrown back, the counterattack at once |
 | Heavy | is guarding | Opens the guard, posture rises |
 | Quick | is guarding | Bounces off; after `guard.patience` of them it counterattacks |
 
@@ -35,10 +35,36 @@ Every attack is `fast`, `heavy` or `grab`. A player's move is heavy when its `KI
 ## The player's numbers
 
 - **Health** (`my`).
-- **Stamina** (`st`). Guarding, dodging and ★ heavy punches (`punch.st`) spend it, parries give some back at once. It comes back by itself (`regen.idle`, slower with the guard up), but not for `regen.pause` after a block, a dodge or a heavy punch. At zero the player is exhausted: stunned for a moment, hurt more, less hype. This is the player's only "posture break".
+- **Stamina** (`st`). Guarding, dodging and ★ heavy punches (`punch.st` of the [difficulty](#difficulty)) spend it, parries give some back at once. It comes back by itself (`regen.idle`, slower with the guard up), but not for `regen.pause` after a block, a dodge or a heavy punch. At zero the player is exhausted: stunned for a moment, hurt more, less hype. This is the player's only "posture break".
   **Why the pause** (★ 2027-01-02): the bar used to be full again before the next attack. Measured with bots, blocking every blue and red attack won 93% of the fights and never ran out; now about half, exhausted three times a fight. Good players notice nothing, because parries pay.
   **Why heavy punches cost stamina** (★ 2027-01-02): they come as fast as quick ones and hit harder, so hammering them was always the best play. Now it leaves nothing to guard and dodge with. Without enough stamina the punch does not come out and the bar shakes; it never exhausts the player by itself. While the boss's posture is broken they are free: that is the moment to let go.
 - **Hype** is the rage bar of a fight. It rises with parries, dodges and hits, falls after a quiet moment, and drops when the player is hit or exhausted. It drives the layers of the music and how hot the boss glows; it decides nothing else. When the boss's health is gone it jumps to full, which lights up the finishers.
+
+## Difficulty
+
+★ Two modes, chosen in Settings (2027-01-02). In the Vietnamese game they are called **Thư Thái** and **Quá Tải**.
+
+| Mode | `MODES` | What it is |
+|---|---|---|
+| **Pure Leisure** | `leisure` | Wider windows for parry, perfect parry and perfect dodge. ★ Punches do more damage and heavy ones cost less stamina |
+| **Overpressure** | `overpressure` | The fight as it was before there were modes |
+
+- **The boss is the same in both:** speed, health, damage, attacks. So both teach the same rhythm.
+- ★ A new player starts in Pure Leisure (`FIRST_MODE`). Whoever played before the modes came keeps Overpressure (step 3 → 4 in `src/core/save.ts`).
+- ★ Both unlock the same bosses and rewards. Rank and best time are not kept apart; the result shows the mode under the rank.
+- **A round keeps the row it began with** (`mode` in the state of the fight). A change in Settings counts from the next one: Fight again, Try again, the next boss. The rules never read Settings, `fight.ts` hands the row in between two rounds.
+- **Limits of the windows** are written in `src/combat/modes.ts` and tested in `modes.test.ts`: the early side stays shorter than the tell and than `spam`, the late side around .08, because the game waits that long before a hit hurts. How long a dodge is out of reach (`dodge.evade`) is the movement itself, so it is the same in both.
+- **Why a punch is not stronger in Pure Leisure** (measured 2027-01-03): at 2.8 damage and 6 stamina, only mashing guard and punching the openings already beat boss 1 in 19% of the fights. Mashing has to lose in both modes. The owner has not tuned these numbers by playing yet.
+
+Measured 2027-01-03 with the rules alone, 600 fights against boss 1 and 400 against boss 2:
+
+| Player | Boss 1: Overpressure | Pure Leisure | Boss 2: Overpressure | Pure Leisure |
+|---|---|---|---|---|
+| Right answers | 100%, 32 s | 100%, 26 s | 100%, 54 s | 100%, 43 s |
+| The same with bad timing | 58% | 93% | 19% | 66% |
+| Right answers, quick punches only | 100% | 100% | 16% | 46% |
+| Only mashing guard, hitting the openings | 0% | 6% | 0% | 0% |
+| Only mashing punches, blocking or dodging | 0% | 0% | 0% | 0% |
 
 ## The rhythm of punches
 
@@ -54,11 +80,16 @@ Every attack is `fast`, `heavy` or `grab`. A player's move is heavy when its `KI
 ## The boss
 
 - **Posture** fills with parries and hits, and drains when nothing happens. Full, it breaks: the boss is helpless for `stagger.time` and takes much more damage. Its bar runs out to show the time left.
-- **Two phases.** At `phase2At` it roars, gets faster and uses longer strings (`pool2`).
+- **Two phases.** At `phase2At` it roars, gets faster and uses longer strings (`pool2`). A boss may open the phase with what is new, in a fixed order (`teach2`), in every round.
+- **The throw** (`throws`, only boss 2 in phase 2): a grab that lands ends the string and throws the player away. Until they are back the fight stands still for both: no punch, dodge or guard, no damage, no stamina back. A guard button held all that time works again on return. The boss waits `wait.thrown` longer before it attacks.
 - **Gradual teaching.** Boss 1 grabs only after some parries or as phase 2 opens (`grab`), chains a grab after a quick punch only in phase 2, and guards only twice, in phase 2 (`guard.at`). Breaking a guard is taught by boss 2, feints by boss 3.
-- **Boss 2 makes the player choose the attack.** It guards all through phase 1, after every one or two strings (`guard.every`). ★ **While the shield is still going up it deflects every punch** (2027-01-02), so hammering on blindly is punished and waiting a moment is rewarded; both rings of the drum are lit that long. After that a heavy hit opens it for the longest rest of the fight, two quick ones bring a counterattack (`guard.counter`), and doing nothing brings a heavy one (`guard.over`). Its armor takes the edge off quick hits everywhere (`quick`).
+- **Boss 2 makes the player choose the attack.** It guards all through phase 1, after every one or two strings (`guard.every`). ★ **While the shield is still going up it deflects every punch** (2027-01-02), so hammering on blindly is punished and waiting a moment is rewarded; both rings of the drum are lit that long. After that a heavy hit opens it for the longest rest of the fight, two quick ones bring a counterattack (`guard.counter`), and doing nothing brings a heavy one (`guard.over`). In phase 2 it guards once or twice (`guard.at`) with the halves of the drum: the same rules, deflecting included, other answers (`guard.two`). Its armor takes the edge off quick hits everywhere (`quick`).
 
 ### How hard the bosses are
+
+Everything here is Overpressure. Both modes side by side: [Difficulty](#difficulty).
+
+**The table has boss 2 without its phase 2.** With it (2027-01-02, 300 to 400 fights each): right answers 100% in 54 s, the same with bad timing 19%, quick punches only 16%, never opens a guard 74%, hammering all the time 78%, only mashing, blocking or dodging 0%. So only bad timing suffers: its strings are longer, more hits come between two openings. No single attack is the reason, taking any one of them out, or the throw, changes nothing. ★ The owner keeps it this hard (2027-01-03).
 
 ★ **The owner played both and called the difficulty right** (2027-01-02); health and damage stay. Measured that day with the rules alone, 200 fights each, after the interrupt went away and the beat and the price of heavy punches came:
 
@@ -72,7 +103,7 @@ Every attack is `fast`, `heavy` or `grab`. A player's move is heavy when its `KI
 | Only mashing, only blocking or only dodging | 0 to 1% | 0% |
 
 - With real buttons the right answers take 52 to 59 s and 68 to 104 s, which is where `par` comes from.
-- **Bad timing costs more than before** because a quick punch used to stop a red attack for free. The price of heavy punches hardly matters for that, and less health only makes fights shorter. What helps is weaker red attacks: a fifth less damage and stamina gives 70% on boss 1 and 54% on boss 2. Not done: whoever wants it easier gets [a mode for it](../plan.md#difficulty-modes-d).
+- **Bad timing costs more than before** because a quick punch used to stop a red attack for free. The price of heavy punches hardly matters for that, and less health only makes fights shorter. What helps is weaker red attacks: a fifth less damage and stamina gives 70% on boss 1 and 54% on boss 2. Not done: whoever wants it easier has [Pure Leisure](#difficulty).
 - At zero health it waits for a finisher. ★ A finisher is used only then, and every finisher works with every stance on every boss.
 
 ## Words on the screen
@@ -90,6 +121,13 @@ They open by themselves before the first fight against a boss, can be skipped, a
 | `grab` | Guarding fails, dodging works | Gray screen: dodge |
 | `dodge` | A red attack follows the dodge; two quick hits, dodged and then parried | When not to dodge |
 | `finish` | Posture breaks, then a finisher | Parries fill the yellow bar |
+
+| Boss 2 | Shows | Teaches |
+|---|---|---|
+| `quick` | Two quick punches bounce off the shield, it strikes back | Quick punches do not open a guard, and do little to its armor |
+| `rings` | A heavy punch while the rings are lit is thrown back; one after they went out opens the shield | Wait for the rings, then hit hard |
+
+A boss has cards only for what the bosses before it did not teach. The book shows those of the newest boss the player has reached, the Guide has one button that lets the player pick any open one. ★ Skipping or finishing them leads back to the page they were opened from (2027-01-03).
 
 Each card is a looping clip played by the real boss, one main sentence and one more. Button names match the device in use. With reduced motion it holds still on the key moment.
 
@@ -111,7 +149,7 @@ The numbers are `SCORE` in `src/combat/score.ts`. A win gives up to 100 points:
 
 ## Changing a number
 
-1. Change it in `TUNING`, in the boss's sheet in `FOES`, or in `SCORE`, never in a boss's visuals. A change in `TUNING` reaches every boss.
+1. Change it in `TUNING`, in a row of `MODES`, in the boss's sheet in `FOES`, or in `SCORE`, never in a boss's visuals. A change in `TUNING` reaches every boss and both modes, one in `MODES` every boss.
 2. `npm run test:unit`. `src/combat/bots.test.ts` plays many fights: right answers must win, mashing one button must lose, and right answers must be faster than only parrying.
-3. Measure before and after with the bots: a good player, a sloppy one, one that only blocks, one that only dodges. Report the table.
+3. Measure before and after with the bots: a good player, a sloppy one, one that only blocks, one that only dodges, in both modes (`play(bot, seed, foe, mode)`). Report the table.
 4. `tests/duel-play.mjs` for the real buttons, and the texts that explain the rule: `lessons` and `guideBossList` in `src/core/lang.ts`.

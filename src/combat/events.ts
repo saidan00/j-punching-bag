@@ -1,6 +1,7 @@
 /* ───── Fight events and a typed queue ─────
    Handled within the frame: the rules emit(), the loop calls flush(). Listener order is fixed by PRIORITY. */
 import type { ElementId } from './elements.ts';
+import type { ModeId } from './modes.ts';
 
 export type AttackType = 'fast' | 'heavy' | 'grab';
 export type Effect = 'blunt' | 'slash' | 'pierce' | 'burn' | 'freeze' | 'shock' | 'crush';
@@ -62,6 +63,7 @@ export interface CombatEvents {
   'guard-down': {};        // the boss stops guarding by itself
   'guard-break': {};       // pushed open by a heavy hit
   'deflect': {};           // a punch ran into the guard while it was going up: no damage, the counterattack follows at once
+  'thrown': { time: number }; // a grab has the player and throws them away: seconds until they are back
   'winded': {};            // not enough stamina for a heavy punch, nothing happens
   'tired': {};             // stamina ran out while guarding
   'posture-break': {};
@@ -69,7 +71,7 @@ export interface CombatEvents {
   'roar': {};
   'finish-ready': {};
   'lose': {};
-  'round-start': { round: number };
+  'round-start': { round: number; mode: ModeId }; // mode: the difficulty this round is fought in
 }
 
 export type CombatEvent = { [K in keyof CombatEvents]: { type: K; data: CombatEvents[K] } }[keyof CombatEvents];

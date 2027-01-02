@@ -56,7 +56,7 @@ void props(inout vec3 c,vec3 ro,vec3 d,float lod){
 }
 float line(float d,float w,float px){return clamp((w-abs(d))/px+.5,0.,1.)*min(1.,w*2./px);} // never thinner than a pixel, only fainter
 vec3 yard(vec3 ro,vec3 d){
-  float t=(FL-ro.y)/d.y; vec3 p=ro+d*t; float far=-p.z+5.,px=t/uS.z*1.2,pz=px*t/2.4; // px, pz: size of a pixel across and along the floor
+  float t=(FL-ro.y)/d.y; vec3 p=ro+d*t; float far=-p.z+5.,px=t/uS.z*1.2,pz=px*t/max(ro.y-FL,.1); // px, pz: size of a pixel across and along the floor
   vec2 g=p.xz/1.35; g.x+=.5*mod(floor(g.y),2.); vec2 id=floor(g),k=abs(fract(g)-.5)*1.35; float h=h2(id),fd=smoothstep(.9,.25,pz);
   float seam=max(line(k.x-.675,.022,px),line(k.y-.675,.022,pz)),rough=ns(p.xz*2.3)*.6+ns(p.xz*7.)*.4;
   vec3 c=mix(vec3(.062,.104,.155),vec3(.112,.165,.225),mix(.5,h,fd)*.65+rough*.35); c=mix(c,vec3(.025,.055,.075),seam*.85);
@@ -82,7 +82,8 @@ float rain(vec2 p,float n,float v,float sd){ // one sheet of falling drops
 void main(){
   T=uS.x; P2=uS.y; MIST=mix(vec3(.180,.295,.395),vec3(.245,.135,.395),P2); DEEP=mix(vec3(.030,.058,.108),vec3(.060,.020,.110),P2); PALE=mix(vec3(.290,.440,.575),vec3(.500,.250,.800),P2); LAMP=mix(vec3(1.,.55,.23),vec3(.66,.38,1.),P2);
   vec2 u=gl_FragCoord.xy/uRes*2.-1.; vec3 d=normalize(uAx*vec3((u-uV.zw)*uV.xy,-1.)),c; d.z=min(d.z,-.05);
-  c=d.y<-.0605&&(FL-uO.y)/d.y<(-35.-uO.z)/d.z?yard(uO,d):back(uO,d,0.); props(c,uO,d,0.);
+  // The floor ends where the temple stands. That line lies lower in the view the higher the eyes are: 2.40 when standing, far less when the player lies on the floor (throw.ts), and a fixed line would leave drums and lanterns hanging in the air
+  c=d.y<-.0605*clamp((uO.y-FL)/2.40,.01,1.)&&(FL-uO.y)/d.y<(-35.-uO.z)/d.z?yard(uO,d):back(uO,d,0.); props(c,uO,d,0.);
   vec2 s=(gl_FragCoord.xy-uRes*.5)/max(uRes.y,uRes.x*.6); c+=mix(PALE,vec3(1.),.35)*uS.w*(rain(s,46.,4.6,3.)*.20+rain(s*1.03+.3,82.,5.4,17.)*.13+rain(s+.7,140.,6.2,41.)*.08);
   float r=length(u*vec2(.85,.75)); c*=1.-.42*smoothstep(.62,1.35,r);
   c*=1.-.55*uFx.z; // a finisher is playing: the yard goes dark and keeps its colors. The gym turns red here, but red would wipe out jade and violet, and leave the boss lit by a light that is not there

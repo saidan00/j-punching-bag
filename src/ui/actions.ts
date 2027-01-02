@@ -7,6 +7,7 @@
    On a controller a finisher is: hold the burst button, then press the button of the move slot with the same number */
 // @ts-nocheck
 import {REDUCED,store} from '../core/base.ts';
+import {FIRST_MODE} from '../combat/modes.ts';
 export const L=0,Rt=1;
 export const ACTIONS=[
   {id:'straight',move:true,key:'KeyJ',pad:2},
@@ -21,7 +22,7 @@ export const ACTIONS=[
   {id:'stance',sys:true,key:'KeyQ',pad:6} // go to the next stance
 ];
 export const ACT=Object.fromEntries(ACTIONS.map(a=>[a.id,a]));
-export const opts=Object.assign({sound:true,shake:!REDUCED,words:true,line:true,showPads:true,showUlt:true,pads:'auto',lang:'vi',stance:'boxing',aa:true,rumble:true},store.get('opts',{}));
+export const opts=Object.assign({sound:true,shake:!REDUCED,words:true,line:true,showPads:true,showUlt:true,pads:'auto',lang:'vi',stance:'boxing',aa:true,rumble:true,difficulty:FIRST_MODE},store.get('opts',{}));
 if(!Array.isArray(opts.fins))opts.fins=REDUCED?['none','punch','kame']:['punch','kame','blaze'];
 /* Saved bindings over the defaults. An action that is new to the player stays empty when its default is already used for something else */
 export const merged=(name,def)=>{const old=store.get(name,{}),b=Object.assign(def(),old);for(const[id,v]of Object.entries(def()))if(!(id in old)&&Object.values(old).includes(v))b[id]=null;return b};

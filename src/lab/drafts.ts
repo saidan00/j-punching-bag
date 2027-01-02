@@ -3,6 +3,6 @@
 import {packed} from '../engine/packs.ts';
 import {hurry} from '../engine/webgl.ts';
 import {addScene} from '../scenes/scene.ts';
-const LIST={guardian:()=>import('../bosses/guardian/guardian.ts'),swordsman:()=>import('../bosses/swordsman/swordsman.ts')};
+const LIST={swordsman:()=>import('../bosses/swordsman/swordsman.ts')};
 for(const[id,load]of Object.entries(LIST)){const p=packed({id},load);addScene({id,ready(){hurry(p);return'duLoading'}})}
 export const DRAFTS=Object.keys(LIST);

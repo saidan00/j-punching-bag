@@ -2,7 +2,7 @@
 
 **Read when:** you write or place a line of story, or start a new boss.
 **Code:** `src/scenes/story.ts`, the lines in `LANG.story` (`src/core/lang.ts`).
-**Status:** direction chosen by the project owner on 2027-01-02. In the game: the four lines of boss 1. Not yet: the opening, bosses 2 and 3, the end of the chapter ([plan.md](plan.md#story-s)).
+**Status:** direction chosen by the project owner on 2027-01-02. In the game: the four lines of bosses 1 and 2. Not yet: the opening, boss 3, the end of the chapter ([plan.md](plan.md#story-s)).
 
 **In one sentence:** after a bad day you go home and punch the bag; punch hard enough and it opens the Duel Zone, where everything you have bottled up stands waiting in armor.
 
@@ -34,6 +34,7 @@
 | Moment | Where | How |
 |---|---|---|
 | Opening *(planned)* | The bag in the dark, before the menu | Three lines one after another, about 6 seconds. Only the first time the game is opened; one tap or key skips it |
+| Before the fight | The boss map, under the boss's name (second text in `LANG.bosses`) | ★ The mood of the boss, never how to beat it (2027-01-03): that is what the tutorial cards are for. Hidden while the boss is locked |
 | Boss enters | A small line low on the screen (`#duLine`), on phones just above or between the buttons | It lands, its name shows large, the line follows and fades |
 | Phase 2 | The same line | During the roar, about 2 seconds in which it does not attack |
 | Beaten | Result screen, right under "… is down!" | Stays |
@@ -64,6 +65,7 @@ Every day the same, until you go stiff as wood. It is rigid, its blows are hones
 
 | When | Vietnamese | English |
 |---|---|---|
+| On the map | Ì ạch, chẳng buồn nhúc nhích | Stuck in a rut, barely stirring |
 | Enters | Ngày nào cũng như ngày nào. Nó đứng đó lâu rồi. | Every day the same. It has stood here a while. |
 | Phase 2 | Nó không muốn bạn thay đổi. | It does not want you to change. |
 | Beaten | Gỗ nứt rồi. Mai thử đi đường khác nhé. | The wood cracked. Take another road tomorrow. |
@@ -75,6 +77,7 @@ Closed armor outside, nothing but a storm inside. It hides behind its shield, an
 
 | When | Vietnamese | English |
 |---|---|---|
+| On the map | Ngoài mặt lặng im, trong lòng nổi sóng | Calm outside, a storm inside |
 | Enters | Bạn bảo mình ổn. Nó thì không. | You said you were fine. It is not. |
 | Phase 2, the shield bursts | Còn kìm nén nữa là nó sẽ vỡ. | Hold it in, and it bursts. |
 | Beaten | Sấm tan rồi. Thở đi. | The thunder is gone. Breathe. |

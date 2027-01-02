@@ -16,7 +16,7 @@ import {FX,burstNo,stars} from '../engine/fx.ts';
 import {KIT_SR,ac,burst,bus,cueSound,hitSound,koSound,live,tone} from '../engine/audio.ts';
 import {gloveMat} from '../engine/render.ts';
 import {addFinisher,ease,endFinisher,fin,freeHands,overlay,takeHands,soloHit,tapHit} from './finisher.ts';
-let grip;const TS={TIP:.92,COCK:1.26,GO:1.52,HIT:1.64,SURGE:2.02,PULL:2.42,END:3.66,OUT:.36,Y:.20,R:.25,ev:0,tap:0,hit:false,pull:false,out:false,cues:[],hand:null,birds:null}; // seconds: lightning wraps the hand, draw the hand back, lunge, pierce the bag, lightning pours through the bag, start pulling out, pulled out, fade; Y, R: hole height and radius
+let grip;const TS={TIP:.92,COCK:1.26,GO:1.52,HIT:1.64,SURGE:2.02,PULL:2.42,END:3.66,OUT:.36,Y:.20,R:.25,ev:0,tap:0,hit:false,pull:false,out:false,cues:[],hand:null,birds:null}; // seconds: lightning wraps the hand, draw the hand back, lunge, pierce the bag, lightning pours through the bag, start pulling out, pulled out, fade; Y, R: hole height (a target may ask for another, pierceAt in target/target.ts) and radius
 const TS_FS=`#version 300 es
 precision highp float; out vec4 o; uniform vec2 uRes; uniform vec4 uA,uB,uC,uS; uniform float uT,uIm,uBk; uniform highp int uPass;
 // uA: wrist (center), hand size, how much charge has built up; uB: tip of the lightning beyond the fingertips, width of the lightning layer, from which section the hand is inside the bag (0 is the wrist, 1 is the tip); uBk: the hand has come out behind the bag
@@ -124,7 +124,7 @@ function tsBoom(){koSound(0);burst('highpass',7600,1800,.8,1.1,.001,.09);burst('
 function tsPull(){const T=TS.END-TS.PULL;burst('bandpass',380,980,1.3,.62,T*.7,T*.35);burst('highpass',4600,3200,.6,.11,.40,T+1.7);tsZap(12,.24,T)} // the hand drags rustling through the sand, sand trickling
 addFinisher({id:'spear',hud:false,
   get hands(){return fin.t<.20}, // the current stance's hands slide down, a charged bare hand comes up
-  start(){tsHand();Object.assign(TS,{ev:0,tap:0,hit:false,pull:false,out:false,cues:[]});grip=hold('spear');game.slow=.35;game.kzTo=.12;takeHands()},
+  start(){tsHand();Object.assign(TS,{Y:target.pierceAt??.20,ev:0,tap:0,hit:false,pull:false,out:false,cues:[]});grip=hold('spear');game.slow=.35;game.kzTo=.12;takeHands()},
   skip(){if(fin.t<TS.GO-.08){for(const c of TS.cues)c.fade(.05);TS.cues=[];TS.ev=TS_EV.findIndex(e=>e[0]===TS.GO);fin.t=TS.GO-.06}},
   pose(h){const e=ease(fin.t,0,.20);h.pose.pos=add(h.from.pos,[0,-1.3*e,.1*e])},
   cam(){ // lean while charging, dive forward with the stab, rebound when pulling the hand out

@@ -33,7 +33,7 @@ Opening screen ─┬─ Duel ──── Boss map ── Preparation ── Tu
   - Start is already selected, so going in with the same things is one press. Try again and Fight again skip this screen.
   - Slot 1 is in hand at the start. With one stance the switch button is hidden.
   - ★ The player is never told that a choice is wrong or weak.
-- **Results:** rank, reward, again or back to the map. ★ After losing there are only two buttons: try again at once, or go back.
+- **Results:** rank with the [difficulty](combat.md#difficulty) under it, reward, again or back to the map. ★ After losing there are only two buttons: try again at once, or go back.
 - **Pause** ★: Keep fighting, Fight again, Settings, Give up. Settings opens over it. It cannot change what was brought into the fight.
 - **Guide** ★: only from the opening screen, never in Mayhem or a fight.
 
@@ -48,10 +48,10 @@ One component, `#loadout`, on the Skills screen and on Preparation: what is pick
 
 ## Settings
 
-★ Small, in three tabs: General (language, sound), Controls (keys, controller, button style, which buttons show, vibration), Display (shake, hit words, smooth edges). What you fight with is in Skills, the photo of the bag is a corner button in Mayhem. ★ No quality setting besides smooth edges.
+★ Small, in three tabs: General (language, sound, [difficulty](combat.md#difficulty)), Controls (keys, controller, button style, which buttons show, vibration), Display (shake, hit words, smooth edges). What you fight with is in Skills, the photo of the bag is a corner button in Mayhem. ★ No quality setting besides smooth edges.
 
 ## Progression
 
 - Beating a boss unlocks the next one. A beaten boss can be fought again at any time.
-- The first win may give a reward (`reward` in `src/bosses/catalog.ts`). Today boss 1 gives Spirit Weaving for duels; ★ that moves to boss 2 when boss 2 is built.
+- The first win may give a reward (`reward` in `src/bosses/catalog.ts`). ★ Boss 2 gives Spirit Weaving for duels, boss 1 nothing yet. Until 2027-01-03 boss 1 gave it: whoever earned it there keeps it (`gave` in `src/bosses/progress.ts`).
 - Saved on the device first, and online for those who sign in: [cloud.md](../code/cloud.md).

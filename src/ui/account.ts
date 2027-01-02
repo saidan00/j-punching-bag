@@ -11,7 +11,7 @@ import {game as shared} from '../scenes/game.ts';
 import {home} from '../scenes/home.ts';
 import {match} from '../scenes/match.ts';
 import {readProgress} from '../bosses/progress.ts';
-import {syncSound,toast} from './input.ts';
+import {syncMode,syncSound,toast} from './input.ts';
 import {profile} from './profile.ts';
 import type {CloudApi,Env,Outcome,Session} from '../cloud/cloud.ts';
 const opts=saved as Record<string,unknown>,game=shared as unknown as {best:number};
@@ -23,7 +23,7 @@ let state:Outcome|'busy'|null=null,due=false,last=0,fails=0,timer=0,api:Promise<
 function show(){
   const d=store.read(),now=d.opts??{};Object.assign(opts,now);match.progress=readProgress(d.progress);game.best=Math.max(game.best,d.best??0);
   Object.assign(keys,merged('binds',defaults));Object.assign(pads,merged('padBinds',padDefaults));
-  for(const[id,k]of[['#optShake','shake'],['#optWords','words'],['#optLine','line']] as const)($(id) as HTMLInputElement).checked=!!opts[k];syncSound();
+  for(const[id,k]of[['#optShake','shake'],['#optWords','words'],['#optLine','line']] as const)($(id) as HTMLInputElement).checked=!!opts[k];syncSound();syncMode();
   const s=(STANCES as Record<string,{id:string}|undefined>)[opts.stance as string];if(s){if(isReady(s))pickStance(s.id);else hurry(s)} // not loaded yet: loop.ts takes it as soon as it is
   applyLang(); // also redraws the keys, the finishers and the menu that is open
 }

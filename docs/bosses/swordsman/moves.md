@@ -182,7 +182,7 @@ The same second blow from its other three sides, for building it in 3D. Here the
 
 ![Sword launch, second half: blown away, the fall, coming to, it waits, the threat, pushing up, on one knee, running back](sword-launch-fall.webp)
 
-- **Code of the scene:** `source/sword-launch.ts`. `T` has the times, `ACT` the poses of the boss, `WAY` the way of the camera, in the units of the game, so all three can be copied into the fight. The scene is long and the player cannot act in it: the fight has to wait.
+- **Code of the scene:** `source/sword-launch.ts`. `T` has the times, `ACT` the poses of the boss, `WAY` the way of the camera, in the units of the game, so all three can be copied into the fight. The fight can already wait for it: `throws` in the sheet of the boss, and `ride` for the camera, as on [boss 2](../../code/boss.md).
 - **As a film:** `node docs/bosses/swordsman/source/film.mjs <folder>` writes it at full and at half speed. Look at the film for the rhythm, the sheets do not show it.
 - **Only stand-ins:** the floor and the posts, in the game it is the [arena](README.md#arena), and the hands of the player, in the game those of their stance.
 

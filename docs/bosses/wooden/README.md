@@ -52,9 +52,9 @@ At half health it roars, moves 14% faster and uses the longer strings. It guards
 ## Rewards and numbers
 
 - Health 420. A good player needs about 55 seconds (`par` in `src/bosses/catalog.ts`).
-- Gives the Spirit Weaving stance today. That moves to boss 2 when boss 2 is built.
+- Gives nothing. Spirit Weaving comes from [boss 2](../guardian/README.md) now.
 - Tutorial cards: the colors, parry, grab, when not to dodge, posture break and finisher.
 
 ## Still open
 
-- What it gives once Spirit Weaving has moved to boss 2. Planned: nothing until the Sword stance exists.
+- What it gives. Planned: nothing until the Sword stance exists.

@@ -75,6 +75,7 @@ export function game({test=false,one=false}={}):Plugin{
       output:one?{format:'iife',strict:true,codeSplitting:false}:{format:'es',strict:true,entryFileNames:'assets/[name]-[hash].js',chunkFileNames:'assets/[name]-[hash].js'}},minify:!one,modulePreload:false}}},
     resolveId:id=>id===BAKE?'\0'+BAKE:undefined,
     async load(id){
+      if(id.endsWith('?raw'))return`export default ${JSON.stringify(lf(readFileSync(id.slice(0,-4),'utf8')))}`; // the same text on every machine, or the server finds index.html different
       if(id!=='\0'+BAKE)return;
       const worker=await bakeWorker(!one),name=`assets/bake-${sign(worker)}.js`;let make=`new Worker(url||=URL.createObjectURL(new Blob([${JSON.stringify(worker)}],{type:'text/javascript'})))`;
       if(!one&&!dev){files.set(name,Buffer.from(worker));make=`new Worker(${JSON.stringify(name)})`} // address relative to the page

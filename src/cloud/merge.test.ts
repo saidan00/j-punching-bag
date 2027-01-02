@@ -28,6 +28,10 @@ class Device {
   get p() { return (this.d.progress ?? {}) as Progress }
 }
 
+test('a stance kept from before its reward moved reaches the other device', () => {
+  const c = cloud(), a = new Device().in('a').win('wooden'); (a.d.progress as Progress).wooden!.gave = 'weaving'; a.sync(c);
+  const b = new Device().in('b').win('wooden', 'A').sync(c); assert.equal(b.p.wooden?.gave, 'weaving'); assert.equal(b.p.wooden?.wins, 2); a.sync(c); assert.equal(a.p.wooden?.gave, 'weaving');
+});
 test('every setting of the game is either the player\'s or the device\'s', () => {
   const used = new Set<string>(), src = new URL('../', import.meta.url);
   for (const f of readdirSync(src, { recursive: true }) as string[]) if (/\.ts$/.test(f) && !/\.test\.ts$|^lab|^cloud/.test(f)) for (const m of readFileSync(new URL(f.replaceAll('\\', '/'), src), 'utf8').matchAll(/\bopts\.(\w+)/g)) used.add(m[1]!);

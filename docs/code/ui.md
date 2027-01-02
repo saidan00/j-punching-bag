@@ -17,7 +17,7 @@
 | `src/ui/menu.ts` | Opening screen, profile, Skill screen, boss map, preparation before a fight, results, the tutorial card panel, and the pause menu of a fight (`#pause`; Settings opens on top of it) |
 | `src/scenes/preview.ts` | Preview of a finisher: to training, play it with the HUD away, back to the menu. Leaving early runs the rest fast behind a curtain (`body.quiet`) with the sound cut (`mute`) |
 | `src/ui/loadout.ts` | `#loadout`: two stance slots and the stance cards, the three finisher slots, `FIN_IMG` thumbnails and finisher cards. One component that edits the saved `opts.bring` and `opts.fins`; `open()` in `menu.ts` moves it between the Skill and the preparation screen. Do not build a second picker |
-| `src/ui/settings.ts` | The three tabs of Settings. Put a new setting in the tab it belongs to; what you fight with goes to the Skill screen, what belongs to the bag goes to training |
+| `src/ui/settings.ts` | The three tabs of Settings. Put a new setting in the tab it belongs to; what you fight with goes to the Skill screen, what belongs to the bag goes to training. The difficulty buttons are made from `MODES` (`syncMode()` in `src/ui/input.ts`): a new row needs only its name in `LANG`, under its id |
 | `.tools` in `src/index.html`, `toggleFan()` in `src/ui/input.ts` | The corner buttons. Training in portrait shows only `#btnMore`; the rest fan out around it. A new corner button needs a `.cap` label and its place on the arc (`--x`, `--y`) in `style.css`. A fight shows only `#btnPause`, and `#btnStance` under it with keys. `openMenu()` is Esc and the controller's Menu: pause in a fight, Settings elsewhere |
 | `src/ui/guide.ts` | In-game Guide dialog; reads `STANCE_LIST` and `stance.moves` |
 

@@ -12,8 +12,8 @@ export interface RecoilNumbers { hip:number; stiff:number; chip:number[]; heavy:
 const CHIP:Partial<Record<Effect,number[]>>={burn:[1,.45,.10],shock:[.45,.70,1],crush:[.72,.45,1],freeze:[.75,.92,1]};
 const MAX=[CAP.root,CAP.root,CAP.root,CAP.turn,CAP.turn,CAP.turn,CAP.head,CAP.head,CAP.arm,CAP.arm,CAP.arm,CAP.arm,CAP.arm,CAP.arm];
 export function makeRecoil({rig,kick,wrecked,stand:S,recoil:{hip,stiff,chip,heavy,reel:REEL}}:Flesh):Layer&{calm(k:number):void;sway(top:[number,number],foot:[number,number]):void}{
-const stand=[[0,0,0],S.turn,S.head,S.L,S.R],reel=[REEL.root,REEL.turn,REEL.head,REEL.L,REEL.R];
-const out=stand.map(a=>[...a]),pose:Pose14&{stiff:number}={root:out[0],turn:out[1],head:out[2],L:out[3],R:out[4],stiff};
+const now=()=>[[0,0,0],S.turn,S.head,S.L,S.R],reel=[REEL.root,REEL.turn,REEL.head,REEL.L,REEL.R]; // now: asked every time, a boss may stand differently in phase 2
+const out=now().map(a=>[...a]),pose:Pose14&{stiff:number}={root:out[0],turn:out[1],head:out[2],L:out[3],R:out[4],stiff};
 let pain=0,n=0;
 return{
   take(e){
@@ -27,7 +27,7 @@ return{
   },
   step(dt){
     if(!(pain=ease(pain,dt)))return null;
-    const w=Math.min(1,pain*1.6);for(let i=0;i<out.length;i++)for(let j=0;j<out[i].length;j++)out[i][j]=stand[i][j]+(reel[i][j]-stand[i][j])*w;
+    const w=Math.min(1,pain*1.6),stand=now();for(let i=0;i<out.length;i++)for(let j=0;j<out[i].length;j++)out[i][j]=stand[i][j]+(reel[i][j]-stand[i][j])*w;
     return pose;
   },
   /** A finisher holds it still to aim. Mild: some call this on every frame between hits */

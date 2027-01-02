@@ -94,9 +94,16 @@ M paint(vec3 p,vec3 n){M s=M(IRON,.40,.45,0.,0.);float X=abs(p.x),q;
     if(uPart==7){float a=atan(p.x,p.z/.84);for(int i=0;i<6;i++){float f=float(i),c=i<3?.80+.77*f:-.82-.77*(f-3.),m=mod(f,2.)*2.-1.;vec2 u=vec2((a-c)*mix(.36,.75,-p.y/1.70)*m,p.y+.13*sin(f*2.3));if(abs(u.x)<.20){crack(s,u,vec2(.02,-.28),vec2(-.06,-.52),vec2(.05,-.72),vec2(-.02,-.98));crack(s,u,vec2(-.02,-.98),vec2(.07,-1.14),vec2(.02,-1.30),vec2(.08,-1.44));}}}}
   if(s.a.r>s.a.b*1.5){s.m=.8;s.r-=.06;s.a=mix(s.a,PAT*.8,.5*smoothstep(.62,.30,vA)*smoothstep(.35,.7,n3(p*17.)));} // bronze; old and green where hands never reach
   s.r+=(n3(p*9.)-.5)*.16;s.h+=(n3(p*26.)-.5)*.0026*s.m;return s;}
+vec3 holeBronze(vec3 c,float d,float a,vec3 v){ // the hole of a piercing finisher: bronze torn into pointed tongues that are bent back over the armor, lit like the rest of it. No wood and no wall, the armor is hollow
+  vec2 w=vec2(cos(a),sin(a)); float k=(a/6.2831853+.5)*15.+.8*vn(w*3.),h=h1(mod(floor(k),15.)+5.),u=(fract(k)-.5)*2.+(h-.5)*.5*(1.-abs(fract(k)*2.-1.)),T=.014+(.040+.062*h)*(1.-abs(u)),f=clamp(d/T,0.,1.); // 15 tongues; u: across one, f: from the fold at the hole (0) to its tip (1)
+  vec3 D=uHo[1].xyz,X=normalize(cross(vec3(0,1,0),D)),R=X*w.x+cross(D,X)*w.y,m=normalize(R*mix(-.9,.35,f)-D+cross(D,R)*(sign(u)*.50+(h-.5)*.7)); // a crease down the middle: two flat sides
+  float worn=vn(w*22.+d*40.),edge=smoothstep(.012,.004,T-d); vec3 b=mix(BR3,BR,.60+.40*worn),rim=b*(diffuse(m)+ambient(m))*.72+env(reflect(-v,m),.30)*b*1.7+sunRim(m,v,.5)*.12;
+  rim*=mix(.16,1.,smoothstep(0.,.45,f))*(.55+.45*smoothstep(1.,.70,abs(u))); rim=mix(rim,BR2*(diffuse(m)+ambient(m))*.9,edge*.75)+vec3(.1,.4,1.)*.07*min(uHo[1].w,1.); // dark in the fold and between two tongues, bare metal only along the torn edge
+  c=mix(c,c*.6+mix(vec3(.13,.060,.012),vec3(.050,.018,.095),smoothstep(.09,.15,d)),exp(-pow((d-.13)/.05,2.))*.55); c*=1.-.80*smoothstep(T+.028,T,d); // steel gone straw and violet in the heat, and the shadow of the tongues
+  return holeBurn(c,d,a,1.-smoothstep(T-.002,T+.002,d),rim,.25);}
 void main(){
   if(uPiece>=0&&uPart==6&&int(mod(floor(shard(vL.xy))+12.,6.))!=uPiece)discard;
-  float ha,hd=9.;if(uPart==0){hd=holeEdge(vQ,ha);if(hd<0.)discard;}
+  float ha,hd=9.;if(uPart==0||uPart==9){hd=holeEdge(vQ,ha);if(hd<0.)discard;if(uPart==9)hd=9.;} // through the storm in its neck as well
   IRON=S(50.,56.,86.)*.50;IRON2=S(72.,81.,118.)*.50;BR=S(186.,118.,52.)*.50;BR2=S(226.,164.,92.)*.58;BR3=S(104.,68.,26.)*.50;PAT=S(70.,146.,136.)*.60; // the blueprint's colors, darker because the lamps here are stronger than its paper
   vec3 n=normalize(vN),v=normalize(uCam-vW),dx=dFdx(vW),dy=dFdy(vW); px=clamp(length(fwidth(vL))*.45,.0008,.02); M s=paint(vL,normalize(n));
   vec3 r1=cross(dy,n),r2=cross(n,dx); float det=dot(dx,r1); vec3 g=sign(det)*(dFdx(s.h)*r1+dFdy(s.h)*r2); g*=min(1.,.5*abs(det)/(length(g)+1e-9)); n=normalize(abs(det)*n-g); // the relief, as slopes
@@ -112,7 +119,7 @@ void main(){
   float e=s.e*uK.x; c=mix(c,VIO*.20,min(e*1.3,1.)*.85)+VIO*e*1.25+PALE*pow(max(e-.78,0.),1.4)*2.6;
   float lit=uTell.w; if(uPart==5||uPart==14)lit*=smoothstep(.50,.62,vL.z); else if(uPart!=6&&uPart!=12&&uPart!=13)lit=0.; // a hand, the whole shield, or half the drum with its fist
   if(lit>0.){float l=smoothstep(.04,.75,pow(dot(c,vec3(.3,.6,.1)),.4545)); vec3 t=pow(uTell.rgb,vec3(1.7)); c=mix(c,t*(.16+1.05*l*l)+t*rim*rim*.8+vec3(l*l*l*.10),lit);} // in one color, the engraving still shows
-  if(hd<.5)c=holeBurn(c,hd,ha);
+  if(hd<.5)c=holeBronze(c,hd,ha,v);
   if(uGray>0.)c=mix(c,vec3(dot(c,vec3(.30,.55,.15))),min(uGray*1.3,1.)*(1.-lit)); // bronze is close to the yellow of a grab: while the scene is gray only the hands keep any color
   c=mix(c,vec3(2.4),uK.y*(.08+.92*rim*rim)); o=vec4(tone(c),1.); if(uGray>0.)o.rgb=mix(o.rgb,film(c),lit);
 }`;

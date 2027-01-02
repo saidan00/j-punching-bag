@@ -10,6 +10,8 @@ import {padLabel,padName} from './pad-map.ts';
 import {KIND_BTN,actName,movesOf,thumbPads} from './input.ts';
 import {match} from '../scenes/match.ts';
 import {ROSTER} from '../bosses/catalog.ts';
+import {FACE} from '../bosses/faces.ts';
+import {stateOf} from '../bosses/progress.ts';
 {
   const box=$('#guide'),body=$('#guideBody'),tabs=$('#guideTabs'),REPO='https://github.com/saidan00/j-duel-zone';let tab=0;
   const icon=(d,tint)=>{const s=el('span','gicon');s.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;if(tint)s.style.color=tint;return s},path=d=>`<path d="${d}"/>`;
@@ -19,7 +21,11 @@ import {ROSTER} from '../bosses/catalog.ts';
   const cell=(span,...k)=>{const d=el('td','',el('div','',...k));d.colSpan=span;return d};
   const names=kind=>[...new Set(Object.values(stance.moves).filter(m=>m[0]===kind).map(m=>m[1]))].join(' / ');
   const HUE={quick:'#2f7bf0',heavy:'#e8352a'},thumbs=()=>thumbPads()==='two'?Object.entries(KIND_BTN).map(([k,b])=>row(icon(b.icon,HUE[k]),tr(k),movesOf(b.type).map(actName).join(', '))):thumbPads()?['fast','heavy'].flatMap(movesOf).map(a=>{const K=KINDS[stance.moves[a.id][0]];const k=K.type==='heavy'?'heavy':'quick';return row(icon(path(K.glyph),HUE[k]),actName(a),tr(k))}):[]; // what each attack button does on a touch screen
-  const learn=()=>{const b=el('button','btn',tr('learnAgain'));b.onclick=()=>{box.close();match.watch(ROSTER[0])};return b}; // the tutorial cards of the bosses
+  // The tutorial cards: one button, then a page to pick a boss. A locked boss keeps its name to itself; with a single boss open there is nothing to pick
+  const open=()=>ROSTER.filter(c=>stateOf(ROSTER,match.progress,c.key).state==='open'),watch=c=>{box.close();match.watch(c,()=>{openGuide();const l=open();if(l.length>1)pick(l,c);else body.querySelector('button').focus()})},button=(c,run,...k)=>{const b=el('button',c,...k);b.onclick=run;return b};
+  const learn=()=>button('btn',()=>{const l=open();l.length>1?pick(l):watch(l[0])},tr('learnAgain'));
+  const pick=(l,at=l[0])=>{const list=l.map(c=>{const pic=el('img','');pic.src=FACE[c.key]??'';pic.alt='';return button('btn gpick',()=>watch(c),pic,el('span','',tr('bosses')[c.key][0]))});
+    body.replaceChildren(el('h3','',tr('learnAgain')),...list,button('btn gback',()=>{show(0);const b=body.querySelector('button');b.focus();b.scrollIntoView({block:'center'})},tr('back')));body.scrollTop=0;list[l.indexOf(at)].focus()};
   const pages=[
     ()=>[
       el('p','',tr('guideIntro')),
@@ -44,7 +50,8 @@ import {ROSTER} from '../bosses/catalog.ts';
       link('btn main',REPO,tr('aboutCode')),el('p','note',tr('aboutNote')),el('p','note',link('','privacy.html#'+document.documentElement.lang,tr('privacy')))]
   ];
   const show=i=>{tab=i;[...tabs.children].forEach((b,j)=>b.setAttribute('aria-pressed',j===i));body.replaceChildren(...pages[i]());body.scrollTop=0};
-  $('#goGuide').onclick=()=>{tabs.replaceChildren(...tr('guideTabs').map((t,i)=>{const b=el('button','',t);b.onclick=()=>show(i);return b}));show(tab);box.showModal();body.scrollTop=0};
+  const openGuide=()=>{tabs.replaceChildren(...tr('guideTabs').map((t,i)=>{const b=el('button','',t);b.onclick=()=>show(i);return b}));show(tab);box.showModal();body.scrollTop=0};
+  $('#goGuide').onclick=openGuide;
   $('#guideX').onclick=()=>box.close();
   box.addEventListener('click',e=>{if(e.target===box)box.close()});
 }

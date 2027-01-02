@@ -19,6 +19,7 @@ export const game={hits:0,combo:0,best:store.get('best',0),last:-9,rage:0,keep:0
 export const elHits=$('#hits'),elCombo=$('#combo'),elBest=$('#best');
 export const showBest=()=>elBest.textContent=game.best>2?tr('best',game.best):'';
 function countHit(){
+  if(document.body.classList.contains('learning'))return; // thrown by a tutorial card, not by the player
   game.hits++;elHits.textContent=game.hits;
   const now=performance.now();game.combo=now-game.last<TUNING.combo.window*1000?game.combo+1:1;game.last=now;
   if(game.combo>game.best){game.best=game.combo;showBest()}

@@ -170,7 +170,7 @@ Numbers are wind-ups that differ from the table above. **Bold** is a feint.
 
 ## Numbers
 
-Health 560, phase 2 at half, quick hits at 0.8, rest after an opened guard 0.9, `par` 60. Measured on 2027-01-02 with a throwaway copy of the rules, before the blazing cleave, 200 fights each, the bots of [combat.md](../../rules/combat.md#how-hard-the-bosses-are):
+Health 560, phase 2 at half, quick hits at 0.8, rest after an opened guard 0.9, `par` 60. Measured on 2027-01-02 with a throwaway copy of the rules, before the blazing cleave, before there were [two difficulties](../../rules/combat.md#difficulty) (so all in Overpressure) and before phase 2 of boss 2, 200 fights each, the bots of [combat.md](../../rules/combat.md#how-hard-the-bosses-are):
 
 | Player | Boss 1 | Boss 2 | Boss 3 |
 |---|---|---|---|
@@ -205,11 +205,12 @@ The blazing cleave hardly changed this when tried. Bots do not get confused, peo
 
 **Rules and texts**
 
-- **Missing in the rules,** all to be switches in the sheet of a boss: yellow without a grab (`isGrab()` would take a thrust for the first grab), a false tell inside an attack and its price, a wind-up drawn at random, strings that join only after the first grab, an honest first attack in phase 2.
+- **Missing in the rules,** all to be switches in the sheet of a boss: yellow without a grab (today a thrust would be a `grab`: `isGrab()` would take it for the first one, and `throws` would launch the player after it), a false tell inside an attack and its price, a wind-up drawn at random, strings that join only after the first grab. The honest first attack of phase 2 can go into `teach2`.
 - **Words on the screen and tutorial clips** must know that the first flash was a lie, or they name the wrong button.
 
 ## Still open
 
+- **The lies in Pure Leisure:** 0.50, 0.65 and the price were worked out with the windows of Overpressure. Measure them in both modes.
 - **Approval** of the attacks, feints and pictures still marked as drafts in [moves.md](moves.md), above all the price of a lie
 - **Pale flashes:** the project owner wants blue nearly white, red and yellow paler, as on the sheets. The game has one set for all bosses (`DU_TELL`): change it for everyone, or only here?
 - **The empty hand in phase 2** ends in a grab: does it play the sword launch too?

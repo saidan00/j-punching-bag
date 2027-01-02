@@ -304,8 +304,8 @@ body.quiet #mTry::before{content:"";position:fixed;inset:0;background:#15112a;an
 #mLearn h2{font-size:22px;font-weight:900;line-height:1.2}#learnMain{font-size:16px;line-height:1.45;font-weight:600}#learnMore{font-size:14px;line-height:1.45;color:#cfcdf3}
 #mLearn .btn{background:#4a4076;color:#fff}#mLearn .btn.main{background:var(--red)}#mLearn .btn:disabled{opacity:.35}#mLearn .row{margin-top:4px}
 .track{position:relative;height:10px;border-radius:5px;background:#4a4076;margin:4px 14px 2px 0}.track u{position:absolute;right:-7px;top:-4px;width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 3px #ffe15a}.track i{position:absolute;inset:0;right:2px}.track i::after{content:"";position:absolute;left:-5px;top:0;width:10px;height:10px;border-radius:50%;background:#fff}
-#learnKeys{display:flex;gap:8px}#learnKeys span{display:flex;align-items:center;gap:8px;padding:6px 12px 6px 8px;border-radius:12px;background:#56627a;font-weight:700;font-size:14px;opacity:.55}#learnKeys span:last-child{background:#7a5a00}#learnKeys span:not(:has(kbd)){padding-left:12px}
-#learnKeys kbd{display:grid;place-items:center;min-width:26px;height:26px;padding:0 6px;border-radius:7px;background:#fff;color:var(--ink);font:800 13px/1 ui-rounded,system-ui,sans-serif}#learnKeys span.on{opacity:1;transform:scale(1.08)}#learnKeys span.on:first-child{background:#aab8d0;color:var(--ink)}#learnKeys span.on:last-child{background:#ffd21a;color:var(--ink)}
+#learnKeys{display:flex;gap:8px}#learnKeys span{display:flex;align-items:center;gap:8px;padding:6px 12px 6px 8px;border-radius:12px;background:#56627a;font-weight:700;font-size:14px;opacity:.55}#learnKeys [hidden]{display:none}#learnKeys [data-k=dodge]{background:#7a5a00}#learnKeys [data-k=quick]{background:#1d4f9e}#learnKeys [data-k=heavy]{background:#98241c}#learnKeys span:not(:has(kbd)){padding-left:12px}
+#learnKeys kbd{display:grid;place-items:center;min-width:26px;height:26px;padding:0 6px;border-radius:7px;background:#fff;color:var(--ink);font:800 13px/1 ui-rounded,system-ui,sans-serif}#learnKeys span.on{opacity:1;transform:scale(1.08)}#learnKeys .on[data-k=guard]{background:#aab8d0;color:var(--ink)}#learnKeys .on[data-k=dodge]{background:#ffd21a;color:var(--ink)}#learnKeys .on[data-k=quick]{background:#2f7bf0}#learnKeys .on[data-k=heavy]{background:#e8352a}
 @media (max-width:339px){#duel{--f:0px}#duel img{display:none}#duel :is(.mine,.foe){column-gap:0}} /* too narrow: the name needs the room */
 body.learning #duel :is(.mine,.foe,#duTip,#duLine){display:none} /* only the boss and the card */
 @media (max-aspect-ratio:1/1){#menu #mLearn{margin:auto auto 0;max-width:560px;gap:8px}body.learning #menu{padding:12px 12px calc(12px + var(--sb))}}
@@ -319,12 +319,13 @@ body.learning #duel :is(.mine,.foe,#duTip,#duLine){display:none} /* only the bos
 .endBody{display:grid;grid-template-columns:auto 1fr;gap:26px;align-items:center}
 .rank.big{position:static;width:136px;height:136px;border-radius:34px;font-size:98px;animation:stamp .45s cubic-bezier(.2,1.6,.4,1) .15s backwards}
 @keyframes stamp{from{transform:rotate(14deg) scale(2.6);opacity:0}}
+.endMark{display:grid;gap:13px;justify-items:center}#endMode{font-size:14px;font-weight:700;color:#cfcdf3;white-space:nowrap}
 #endList{list-style:none;padding:0;display:grid}#endList li{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:9px 0;font-size:16px;color:#cfcdf3}#endList li+li{border-top:1px solid #4a4076}
 #endList b{font-size:20px;color:#fff;text-align:right;font-variant-numeric:tabular-nums}#endList small{display:block;font-size:13px;color:#ffe15a}
 #endGift{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:18px;background:#ffe15a;color:var(--ink)}#endGift b,#endGift small{display:block}#endGift small{font-weight:600}#endGift .gicon{background:#fff;flex:none}
 #mEnd .btn{min-height:50px}:is(#mEnd,#mLost) .btn{background:#4a4076;color:#fff}:is(#mEnd,#mLost) .btn.main{background:var(--red)}
 @media (max-width:400px){.endBody{gap:16px}.rank.big{width:104px;height:104px;font-size:74px;border-radius:26px}#mEnd .row{flex-wrap:wrap}}
-@media (max-height:420px){#menu{padding-top:calc(10px + var(--st));padding-bottom:calc(10px + var(--sb))}#menu #mEnd{gap:8px;max-width:560px}.rank.big{width:96px;height:96px;font-size:68px}#endList li{padding:5px 0}#endGift{padding:7px 14px}}
+@media (max-height:420px){#menu{padding-top:calc(10px + var(--st));padding-bottom:calc(10px + var(--sb))}#menu #mEnd{gap:8px;max-width:560px}.rank.big{width:96px;height:96px;font-size:68px}.endMark{gap:8px}#endMode{font-size:13px;line-height:1.2}#endList li{padding:5px 0}#endGift{padding:7px 14px}}
 /* A fight shows one button in the corner. With keys the stance button joins it, by touch there is one for that at the thumb */
 body.dueling :is(#btnHome,#btnSkill,#btnPhoto,#btnSet),body[data-input=touch].dueling #btnStance,body:not(.dueling) #btnPause{display:none}body.dueling .tools{flex-direction:column;align-items:flex-end}
 #btnPause{width:44px;padding:0;border-radius:28%;background:rgba(27,23,48,.65);box-shadow:inset 0 0 0 2px rgba(255,255,255,.4)}#btnPause svg{width:60%;height:60%;stroke-width:2}#btnPause:hover{background:#322b56}
@@ -391,6 +392,8 @@ h3{font-size:15px;font-weight:800;margin-bottom:6px}
 #guideBody:focus-visible{outline-offset:-3px}
 #guideBody h3{margin:20px 0 6px}#guideBody h3:first-child{margin-top:0}
 #guideBody .note{margin-top:8px}
+#guideBody .gpick{display:flex;align-items:center;justify-content:flex-start;gap:14px;width:100%;margin-bottom:10px;padding-block:8px;text-align:left}.gpick img{flex:none;width:44px;height:44px;border-radius:50%}
+#guideBody .gback{margin-top:8px}
 #guideBody ol,#guideBody ul{list-style:none;padding:0}
 .gsteps{counter-reset:s;display:grid;gap:12px;margin-top:16px}
 .gsteps li{counter-increment:s;display:grid;grid-template-columns:28px 1fr;column-gap:12px}

@@ -7,7 +7,7 @@ import {FLING} from '../shared/hurt/fling.ts';
 import {makeVictim} from '../shared/hurt/victim.ts';
 import {hash} from '../shared/rig.ts';
 import {kick,rig,setPose,wrecked} from './body.ts';
-import {POSE} from './poses.ts';
+import {held as pose} from './poses.ts';
 import type {Layer} from '../shared/hurt/victim.ts';
 const JOLT=.28,DIE=.9; // seconds: the arms stay flung open, the light goes out
 let held=false,t=0,n=0;
@@ -22,8 +22,9 @@ const hole:Layer&{wound(w:{glow?:number}):void}={
     return t<JOLT?{head:[-.12,0],L:[-1.16,.30,.56],R:[1.16,.26,.56],turn:[0,-.04,0],stiff:12}:{root:[0,.03,0],turn:[0,.03,.02],head:[.50,.14],L:[-.72,-.62,.16],R:[.72,-.62,.16],stiff:7}},
   reset(){held=false;t=n=0},
 };
-const b=POSE.stand;
-export const victim=makeVictim({rig,kick,set:setPose,wrecked,stand:b,
+/* In phase 2 the halves hang on the forearms, so it stands with its arms further out: the chest stays free for the blow. When the armor bursts they fly off with it */
+const stand={get turn(){return pose('stand').turn!},get head(){return pose('stand').head!},get L(){return pose('stand').L!},get R(){return pose('stand').R!}};
+export const victim=makeVictim({rig,kick,set:setPose,wrecked,stand,
   sway:[.8,1.9],wave:(s,b)=>[s*.05,b*.014,0, s*.06,b*.010,-s*.02, 0,-s*.06, 0,b*.014,0, 0,-b*.014,0], // slow and heavy
   recoil:{hip:-.50,stiff:12,chip:[1,.70,.34],heavy:.75,reel:{root:[0,-.02,-.11],turn:[.06,-.18,.06],head:[-.28,.10],L:[-1.06,.22,.44],R:[.98,.04,.60]}},
   crush:{swirl:1.9,L:[-.90,-.16,.96],R:[.90,-.16,.96]},

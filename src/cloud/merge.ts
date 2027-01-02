@@ -13,7 +13,7 @@ const bool = (x: unknown) => typeof x === 'boolean', text = (x: unknown) => type
 
 /** Settings that follow the player, with a check of what the cloud sends. A setting in neither list is not sent; a test makes sure every one is in one of them */
 export const PLAYER_OPTS: Record<string, (x: unknown) => boolean> = {
-  lang: text, sound: bool, shake: bool, words: bool, line: bool, stance: text, bring: texts, fins: texts,
+  lang: text, sound: bool, shake: bool, words: bool, line: bool, stance: text, bring: texts, fins: texts, difficulty: text,
 };
 /** Settings of the screen, the hands and the graphics card in front of the player */
 export const DEVICE_OPTS = ['aa', 'pads', 'showPads', 'showUlt', 'rumble'];
@@ -85,7 +85,7 @@ function merge(base: Cloud | null, mine: SaveData, theirs: Cloud | null, device:
   }
   for (const boss of new Set([...Object.keys(there), ...Object.keys(here)])) {
     const a = here[boss], b = there[boss], rank = better(a?.rank, b?.rank), time = Math.min(a?.time ?? Infinity, b?.time ?? Infinity);
-    progress[boss] = { wins: sum(out.won, boss), ...rank ? { rank } : {}, ...time < Infinity ? { time } : {} };
+    progress[boss] = { wins: sum(out.won, boss), ...rank ? { rank } : {}, ...time < Infinity ? { time } : {}, ...a?.gave ?? b?.gave ? { gave: a?.gave ?? b?.gave } : {} };
   }
   if (Object.keys(progress).length) out.progress = progress;
   return out;

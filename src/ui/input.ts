@@ -1,7 +1,8 @@
 /* ───────── On-screen buttons, keys, mouse and touch ───────── (controllers: gamepad.ts) */
 // @ts-nocheck
-import {$,store} from '../core/base.ts';
+import {$,el,store} from '../core/base.ts';
 import {ACT,ACTIONS,binds,defaults,opts,padBinds} from './actions.ts';
+import {MODES,modeOf} from '../combat/modes.ts';
 import {tr} from '../core/lang.ts';
 import {device,finLabels,how,keyName,label,using} from './device.ts';
 import {boot} from '../engine/bake.ts';
@@ -152,6 +153,9 @@ dlg.addEventListener('cancel',e=>{if(waiting)e.preventDefault()});
 dlg.addEventListener('close',()=>{waiting=null;if(opts.aa!==AA&&saveOpts()){store.set('best',game.best);location.reload()}}); // changing antialiasing needs a new canvas; if it cannot be saved, reloading would be useless
 dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
 $('#resetKeys').onclick=()=>{waiting=null;Object.assign(binds,defaults());store.set('binds',binds);renderKeys()};
+/* Difficulty: one button per row of MODES, its id is also its text in LANG. The fight takes it over at its next round (bosses/shared/duel/fight.ts) */
+export const syncMode=()=>{const id=modeOf(opts.difficulty).id;for(const b of $('#diffs').children)b.setAttribute('aria-pressed',b.dataset.v===id)};
+$('#diffs').append(...Object.keys(MODES).map(id=>{const b=el('button','');b.dataset.v=b.dataset.t=id;b.onclick=()=>{opts.difficulty=id;saveOpts();syncMode()};return b}));syncMode();
 $('#padMode').onclick=e=>{const v=e.target.dataset.v;if(v){opts.pads=v;saveOpts();applyInput()}};
 for(const[id,k]of[['#optShake','shake'],['#optWords','words'],['#optLine','line'],['#optRumble','rumble'],['#optShowPads','showPads'],['#optShowUlt','showUlt'],['#optAa','aa']]){$(id).checked=opts[k];$(id).onchange=e=>{opts[k]=e.target.checked;saveOpts();applyInput()}}
 // let go of the focus after a click, so Space still plays a finisher

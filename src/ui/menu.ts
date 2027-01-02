@@ -15,9 +15,9 @@ import {toggleSheet} from '../target/photo.ts';
 import {closeLesson,goHome,match,rematch,retryFight,startFight,whenFree} from '../scenes/match.ts';
 import {storyLine} from '../scenes/story.ts';
 import {ROSTER} from '../bosses/catalog.ts';
-import {beaten,stateOf} from '../bosses/progress.ts';
+import {beaten,giftOf,stateOf} from '../bosses/progress.ts';
 import {device,how,label} from './device.ts';
-import {dlg,toast} from './input.ts';
+import {dlg,movesOf,toast} from './input.ts';
 import {steerMenu} from './gamepad.ts';
 import {finSlot,renderLoadout} from './loadout.ts';
 import {clock,renderProfile,showMe} from './profile.ts';
@@ -25,7 +25,7 @@ import type {BossCard} from '../bosses/progress.ts';
 import type {Ending} from '../scenes/match.ts';
 type Screen='home'|'profile'|'skill'|'try'|'map'|'prep'|'end'|'lost'|'learn';
 const game=shared as unknown as {rage:number};
-const PICTURE:Record<string,string>={wooden:'@url boss-wooden.jpg@'}; // 480x270, taken from the real fight
+const PICTURE:Record<string,string>={wooden:'@url boss-wooden.jpg@',guardian:'@url boss-guardian.jpg@'}; // 480x300, taken from the real fight
 const SHADE:Record<string,string>={ // black shapes of the bosses still to come
   guardian:'M45 6l6-4-1 7c2 2 2 7-1 10 8 2 15 7 17 15l3 16H33V21c2-1 4-2 6-2-3-4-3-10 0-12zM10 17c8 0 14-2 18-5 4 3 9 5 15 5v14c0 9-6 15-15 19h0c-11-4-18-10-18-19z',
   swordsman:'M40 7c4 0 7 3 7 8 0 3-1 5-3 7l10 5 5 23H23l4-22 9-6c-2-2-3-4-3-7 0-5 3-8 7-8zM55 33L71 5l3-2v4L60 36l3 2-2 3-3-2-4 7-3-2 4-7-3-2 2-3z',
@@ -37,7 +37,7 @@ const bossName=(k:string)=>tr<Record<string,string[]>>('bosses')[k]![0]!,stanceN
 /* ── The boss map ── */
 const photo=(b:BossCard)=>{const i=new Image();i.src=PICTURE[b.key]??'';i.alt='';i.draggable=false;return i};
 function card(b:BossCard){
-  const{state,after}=stateOf(ROSTER,match.progress,b.key),won=match.progress[b.key],open=state==='open',c=el('button','boss '+state) as HTMLButtonElement,pic=el('span','bpic'),gift=b.reward?.stance;
+  const{state,after}=stateOf(ROSTER,match.progress,b.key),won=match.progress[b.key],open=state==='open',c=el('button','boss '+state) as HTMLButtonElement,pic=el('span','bpic'),gift=giftOf(b,match.progress);
   if(open&&PICTURE[b.key])pic.append(photo(b));else pic.innerHTML=`<svg viewBox="0 0 80 50" aria-hidden="true"><path d="${SHADE[b.key]??SHADE.swordsman}"/></svg>`;
   if(won?.rank)pic.append(el('i','rank r'+won.rank,won.rank));
   const hidden=(k:string)=>stateOf(ROSTER,match.progress,k).state==='locked'; // a name is a surprise until its turn comes: never show it, not even in another boss's hint
@@ -49,15 +49,15 @@ function card(b:BossCard){
 function prepare(b:BossCard){audioOn();chosen=b;ending=null;open('prep')}
 $('#prepGo').onclick=()=>{if(chosen&&wanted!==chosen)fight(chosen)};
 /** Start as soon as it can: the boss may still be loading, or the bag may still be falling */
-function fight(b:BossCard,watch=false){
+function fight(b:BossCard,watch=false,after?:()=>void){ // watch: only its cards, then back to the screen they were opened from, where `after` runs
   audioOn();wanted=b;let slow=0;
-  const go=()=>{if(wanted!==b||!home.on)return;const no=startFight(b,watch);if(!no){wanted=null;return}if(no==='duLoading'&&++slow===2)draw();setTimeout(go,120)};go();
+  const go=()=>{if(wanted!==b||!home.on)return;const no=startFight(b,watch);if(!no){wanted=null;if(watch){landing=screen;tried=after??null}return}if(no==='duLoading'){if(++slow===2)draw();if(screen==='home'&&slow%15===2)toast(tr('mLoading'))}setTimeout(go,120)};go();
 }
 
 /* ── The results ── */
 function results(e:Ending){
-  const row=(k:string,v:string,extra='')=>el('li','',el('span','',tr(k)),el('b','',v,...extra?[el('small','',extra)]:[])),gift=e.first&&e.boss.reward?.stance;
-  $('#endTitle').textContent=tr('endWin',bossName(e.boss.key));$('#endLine').textContent=storyLine(e.boss.key,'beaten');const r=$('#endRank');r.textContent=e.rank;r.className='rank big r'+e.rank;r.setAttribute('aria-label',tr('endRank',e.rank));
+  const row=(k:string,v:string,extra='')=>el('li','',el('span','',tr(k)),el('b','',v,...extra?[el('small','',extra)]:[])),gift=e.first&&giftOf(e.boss,match.progress);
+  $('#endTitle').textContent=tr('endWin',bossName(e.boss.key));$('#endLine').textContent=storyLine(e.boss.key,'beaten');const r=$('#endRank');r.textContent=e.rank;r.className='rank big r'+e.rank;r.setAttribute('aria-label',tr('endRank',e.rank));$('#endMode').textContent=tr(e.mode);
   $('#endList').replaceChildren(row('endParry',e.parries+'/'+e.attacks,e.perfects?tr('endPerfect',e.perfects):''),row('endHealth',Math.round(e.health*100)+'%'),row('endTime',clock(e.time),e.bestTime?tr('endRecord'):''));
   $('#endGift').hidden=!gift;if(gift)$('#endGift').replaceChildren(icon((STANCES as Record<string,{icon:string}>)[gift]!.icon),el('span','',el('b','',tr('endGift',stanceName(gift))),el('small','',tr('endGiftNote'))));
   const next=ROSTER[ROSTER.indexOf(e.boss)+1],can=!!next&&stateOf(ROSTER,match.progress,next.key).state==='open';
@@ -101,14 +101,14 @@ LOST[0]!.onclick=()=>rematch();LOST[1]!.onclick=()=>goHome();
 /* ── Tutorial cards ── the boss plays the clip behind the panel */
 let page=0;const track=$('.track i'),chips=[...document.querySelectorAll<HTMLElement>('#learnKeys span')];
 function lesson(){
-  const l=target.lessons??[],id=l[page]!,[t,a,b]=tr<Record<string,Record<string,string[]>>>('lessons')[match.boss!.key]![id]!,name=(k:string)=>how()==='Touch'?tr<string>(k):label(k)||tr<string>(k),put=(s:string)=>s.replaceAll('{0}',name('guard')).replaceAll('{1}',name('dodge'));
+  const l=target.lessons??[],id=l[page]!,[t,a,b]=tr<Record<string,Record<string,string[]>>>('lessons')[match.boss!.key]![id]!,name=(k:string)=>how()==='Touch'?tr<string>(k):label(k)||tr<string>(k),keys=(movesOf('heavy') as {id:string}[]).map(m=>label(m.id)).filter(Boolean).join(', '),hard=how()==='Touch'?tr<string>('byHeavy'):keys&&` (${keys})`,put=(s:string)=>s.replaceAll('{0}',name('guard')).replaceAll('{1}',name('dodge')).replaceAll('{2}',hard);
   $('#learnStep').textContent=page+1+' / '+l.length;$('#learnT').textContent=t!;$('#learnMain').textContent=put(a!);$('#learnMore').textContent=put(b!);
-  for(const c of chips){const k=c.dataset.k!,key=how()==='Touch'?'':label(k);c.replaceChildren(...key?[el('kbd','',key)]:[],tr(k))}
+  for(const c of chips){const k=c.dataset.k!,key=how()==='Touch'||k==='quick'||k==='heavy'?'':label(k);c.hidden=!target.lesson!.keys.includes(k);c.replaceChildren(...key?[el('kbd','',key)]:[],tr(k))}
   ($('#learnPrev') as HTMLButtonElement).disabled=!page;$('#learnNext').textContent=tr(page<l.length-1?'learnNext':match.watching?'learnDone':'learnGo');measureInset();
 }
 function turn(d:number){const l=target.lessons??[];if(page+d>=l.length){closeLesson();return}page=Math.max(0,page+d);target.demo!(l[page]!);lesson()}
 match.learn=on=>{for(const c of['at-menu','learning'])document.body.classList.toggle(c,on);box.hidden=!on;if(on){page=0;open('learn')}else if(box.contains(document.activeElement))(document.activeElement as HTMLElement).blur();measureInset()};
-match.watch=b=>fight(b,true);$('#mapHelp').onclick=()=>fight(ROSTER[0]!,true); // the first boss teaches the basics
+match.watch=(b,after)=>fight(b,true,after);$('#mapHelp').onclick=()=>fight(ROSTER.filter(b=>stateOf(ROSTER,match.progress,b.key).state==='open').at(-1)!,true); // the cards of the boss the player has come to. In the Guide the player picks a boss
 $('#learnNext').onclick=()=>turn(1);$('#learnPrev').onclick=()=>turn(-1);$('#learnSkip').onclick=()=>closeLesson();
 steps.push(()=>{const v=target.lesson;if(!match.teaching||!v)return;track.style.transform=`translateX(${(v.k*100).toFixed(1)}%)`;for(const c of chips)c.classList.toggle('on',v.press===c.dataset.k||v.press==='hold'&&c.dataset.k==='guard')});
 addEventListener('resize',()=>{if(match.teaching)measureInset()});

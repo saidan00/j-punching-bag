@@ -2,8 +2,10 @@
    Play a whole round on the rules alone, to check the balance: see bots.test.ts. Not part of the game.
    A bot sees what a player sees (the tell, the wind-up, the guard) and presses buttons with human-like errors; its punches take as long as the real ones */
 import { FOES } from './foes.ts';
+import { MODES } from './modes.ts';
 import { TUNING, attackOf, canPunch, createDuel, reduce, tellOf } from './rules.ts';
 import type { Foe } from './foes.ts';
+import type { Mode } from './modes.ts';
 import type { Action, DuelState } from './rules.ts';
 import type { AttackType, HitResolved } from './events.ts';
 
@@ -26,9 +28,9 @@ export function random(seed: number): () => number {
 const FAST = { out: 0.11, gap: TUNING.punch.beat.gap }, HEAVY = { out: 0.16, gap: TUNING.punch.beat.gap }; // from the press to the hit, and until the next punch
 
 /** One round, until one side is down or secs have passed */
-export function play(bot: Bot, seed: number, foe: Foe = FOES.wooden, secs = 240): Report {
+export function play(bot: Bot, seed: number, foe: Foe = FOES.wooden, mode: Mode = MODES.overpressure, secs = 240): Report {
   const R = random(seed), dt = 1 / 60, results: Record<string, number> = {}, events: Record<string, number> = {};
-  let s: DuelState = createDuel(foe), key = '', plan: { what: 'guard' | 'dodge'; at: number } | null = null, ready = 0, off = -1, time = 0;
+  let s: DuelState = createDuel(foe, mode), key = '', plan: { what: 'guard' | 'dodge'; at: number } | null = null, ready = 0, off = -1, time = 0;
   let flying: { at: number; type: 'fast' | 'heavy' }[] = [];
   const act = (a: Action) => {
     const r = reduce(s, a, R); s = r.state;

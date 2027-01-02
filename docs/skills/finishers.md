@@ -121,7 +121,7 @@ React: the low hit folds the hips and throws head and arms down, then the whole 
 | Time | What |
 |---|---|
 | 0 to 1.64 | `still` on swing, angle, spin and twist: it settles |
-| 1.64 | pierce at (0, .20), dent .11, push .42, straight back, with `mark:{kind:'hole', r:.25, dir:[0,0,-1]}`. Hit-stop |
+| 1.64 | pierce at (0, .20), or at the height the target asks for (`pierceAt`), dent .11, push .42, straight back, with `mark:{kind:'hole', r:.25, dir:[0,0,-1]}`. Hit-stop |
 | 1.64 to 3.41 | `wound({glow:1.4})` every frame |
 | 1.64 to 3.66 | `still` on swing and spin only |
 | 1.64 to 2.42 | shock taps every .07 at the hole: push .10, sideways jerks |

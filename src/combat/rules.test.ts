@@ -1,12 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TUNING, beaten, canPunch, countHit, createDuel, finisherGate, guarding, reduce, speedOf, startBeat, trainingRage } from './rules.ts';
+import { TUNING, attackOf, beaten, bothArms, canPunch, countHit, createDuel, finisherGate, guarding, halved, provoked, reduce, speedOf, startBeat, trainingRage } from './rules.ts';
 import { FOES } from './foes.ts';
+import { MODES } from './modes.ts';
 import type { BeatDef, Foe } from './foes.ts';
 import type { Action, AttackId, DuelState } from './rules.ts';
 import type { CombatEvent, Hit, HitResolved } from './events.ts';
 
-const rng = () => 0.5;
+const rng = () => 0.5, M = MODES.overpressure; // what createDuel takes when nothing is said
 const run = (s: DuelState, a: Action, r = rng) => reduce(s, a, r);
 const tick = (s: DuelState, dt: number, busy = false) => run(s, { type: 'tick', dt, raw: dt, busy });
 const duel = (o: Partial<DuelState> = {}): DuelState => ({ ...createDuel(), status: 'idle', ...o });
@@ -23,19 +24,19 @@ const guardAt = (s: DuelState, t: number) => run(s, { type: 'guard', down: true,
 
 test('parry: inside and outside both window edges', () => {
   const at = (early: number) => resolved(guardAt(pending(), 10 - early).events)!;
-  assert.equal(at(TUNING.early - 1e-6).result, 'parried');
-  assert.equal(at(TUNING.early + 1e-6).result, 'blocked');
-  assert.equal(at(-TUNING.late + 1e-6).result, 'parried');
-  assert.equal(at(-TUNING.late - 1e-6).result, 'blocked');
+  assert.equal(at(M.early - 1e-6).result, 'parried');
+  assert.equal(at(M.early + 1e-6).result, 'blocked');
+  assert.equal(at(-M.late + 1e-6).result, 'parried');
+  assert.equal(at(-M.late - 1e-6).result, 'blocked');
 });
 test('perfect parry: inside and outside ±perfect around perfectAt', () => {
   const at = (early: number) => resolved(guardAt(pending(), 10 - early).events)!.perfect;
-  assert.equal(at(TUNING.perfectAt + TUNING.perfect - 1e-6), true);
-  assert.equal(at(TUNING.perfectAt + TUNING.perfect + 1e-6), false);
-  assert.equal(at(TUNING.perfectAt), true);
+  assert.equal(at(M.perfectAt + M.perfect - 1e-6), true);
+  assert.equal(at(M.perfectAt + M.perfect + 1e-6), false);
+  assert.equal(at(M.perfectAt), true);
 });
 test('a heavy attack can only be parried perfectly, a press a little off just blocks it', () => {
-  const at = (early: number, move: AttackId) => { const r = resolved(guardAt(pending({}, move), 10 - early).events)!; return r.result + (r.perfect ? '!' : '') + (r.missed ?? '') }, T = TUNING;
+  const at = (early: number, move: AttackId) => { const r = resolved(guardAt(pending({}, move), 10 - early).events)!; return r.result + (r.perfect ? '!' : '') + (r.missed ?? '') }, T = M;
   for (const move of ['hook', 'slam'] as const) {
     assert.equal(at(T.perfectAt + T.perfectHeavy - 1e-6, move), 'parried!');
     assert.equal(at(T.perfectAt + T.perfectHeavy + 1e-6, move), 'blockedearly');
@@ -58,7 +59,7 @@ test('pressing rapidly is only a guard; far enough apart, or after a successful 
   assert.equal(r(9.9, 9.9), 'parried');
 });
 test('no press: the hit lands only after late runs out', () => {
-  let r = tick(pending(), TUNING.late - 0.001);
+  let r = tick(pending(), M.late - 0.001);
   assert.equal(resolved(r.events), undefined);
   r = tick(r.state, 0.002);
   assert.equal(resolved(r.events)!.result, 'hit');
@@ -87,7 +88,7 @@ test('stamina just ran out: exhausted, staggered, hype drops; with a little left
 test('while staggered: cannot guard, hits hurt more', () => {
   const s = pending({ stun: 0.5, post: 5 });
   assert.equal(guardAt(s, 10).state.guard, false);
-  const r = tick(s, TUNING.late + 0.001);
+  const r = tick(s, M.late + 0.001);
   assert.equal(r.state.my, 100 - 9 * 1.3);
   assert.equal(r.state.post, 0);
   assert.equal(resolved(r.events)!.posture, -5);
@@ -163,7 +164,7 @@ test('stamina waits a moment after a block or a dodge before it comes back', () 
   }
 });
 test('defeat: a press after .5 seconds starts a rematch', () => {
-  const lost = tick(pending({ my: 5 }), TUNING.late + 0.001).state;
+  const lost = tick(pending({ my: 5 }), M.late + 0.001).state;
   assert.deepEqual([lost.status, lost.my], ['lose', 0]);
   assert.equal(run(lost, { type: 'punch-pressed' }).state.status, 'lose');
   for (const a of [{ type: 'punch-pressed' }, { type: 'guard', down: true }] as Action[]) {
@@ -195,18 +196,18 @@ test('training: combo within 1.4 seconds, rage bar is capped', () => {
   assert.equal(trainingRage(99, 1), 100);
 });
 test('dodge: inside and outside both edges, perfect around the contact', () => {
-  const at = (early: number) => { const r = resolved(dodgeAt(pending(), 10 - early).events); return r && r.result + (r.perfect ? '!' : '') }, D = TUNING.dodge;
+  const at = (early: number) => { const r = resolved(dodgeAt(pending(), 10 - early).events); return r && r.result + (r.perfect ? '!' : '') }, D = { ...TUNING.dodge, ...M.dodge };
   assert.equal(at(D.evade - 1e-6), 'dodged');
   assert.equal(at(D.evade + 1e-6), undefined); // back in reach too soon
   assert.equal(at(D.perfectAt + D.perfect - 1e-6), 'dodged!');
   assert.equal(at(D.perfectAt + D.perfect + 1e-6), 'dodged');
-  assert.equal(at(-TUNING.late + 1e-6), 'dodged!');
-  assert.equal(at(-TUNING.late - 1e-6), undefined);
+  assert.equal(at(-M.late + 1e-6), 'dodged!');
+  assert.equal(at(-M.late - 1e-6), undefined);
 });
 test('a heavy attack cannot be dodged: it follows the player, a grab and a quick one do not', () => {
-  const end = (move: AttackId, early = 0.02) => resolved(tick(dodgeAt(pending({}, move), 10 - early).state, TUNING.late + 0.001).events);
+  const end = (move: AttackId, early = 0.02) => resolved(tick(dodgeAt(pending({}, move), 10 - early).state, M.late + 0.001).events);
   for (const move of ['hook', 'slam'] as AttackId[]) for (const early of [TUNING.dodge.evade - 0.01, 0.02]) assert.deepEqual([end(move, early)!.result, end(move, early)!.chased], ['hit', true]);
-  assert.equal(resolved(tick(pending({}, 'slam'), TUNING.late + 0.001).events)!.chased, undefined); // did nothing at all
+  assert.equal(resolved(tick(pending({}, 'slam'), M.late + 0.001).events)!.chased, undefined); // did nothing at all
   for (const move of ['jab', 'grab'] as AttackId[]) assert.equal(resolved(dodgeAt(pending({}, move), 9.98).events)!.result, 'dodged');
 });
 test('dodging costs stamina, takes no posture, and needs enough stamina', () => {
@@ -219,14 +220,14 @@ test('after a dodge the guard comes up late; a perfect dodge can act again at on
   const s = dodgeAt(duel({ clk: 9.9 }), 9.9).state;
   const early = guardAt(s, 9.95).state;
   assert.equal(early.press, -9);
-  const wait = (t: number) => resolved(tick({ ...early, clk: 9.9 + t, seq: [{ move: 'jab', wind: 0.1, side: 1 }], bi: 0, bt: 1, status: 'atk', hit: null, dodge: 9.9 }, TUNING.late).events)?.result;
+  const wait = (t: number) => resolved(tick({ ...early, clk: 9.9 + t, seq: [{ move: 'jab', wind: 0.1, side: 1 }], bi: 0, bt: 1, status: 'atk', hit: null, dodge: 9.9 }, M.late).events)?.result;
   assert.equal(wait(TUNING.dodge.evade + 0.01), undefined); // not guarding yet: the blow is about to hurt
   assert.equal(wait(TUNING.dodge.evade + TUNING.dodge.recover + 0.01), 'blocked');
   assert.equal(canPunch(dodgeAt(duel(), 0).state), false);
   assert.equal(canPunch(dodgeAt(pending(), 10).state), true);
 });
 test('grab: neither parry nor guard stops it, a dodge does', () => {
-  const end = (s: DuelState) => resolved(tick(s, TUNING.late + 0.001).events);
+  const end = (s: DuelState) => resolved(tick(s, M.late + 0.001).events);
   const parry = guardAt(pending({}, 'grab'), 10);
   assert.equal(resolved(parry.events), undefined);
   assert.deepEqual([end(parry.state)!.result, end(parry.state)!.through], ['hit', true]);
@@ -302,7 +303,7 @@ test('a punch that lands while the shield is going up is deflected, quick or hea
   assert.equal(hitBoss(duel({ status: 'guard', phase: 2, hp: 200, wait: 1.5 }), 1, 'heavy').state.status, 'open'); // boss 1 has no deflect
 });
 test('a heavy punch costs stamina, a quick one does not, and with the posture broken nothing does', () => {
-  const C = TUNING.punch.st, press = (o: Partial<DuelState>, kind: 'fast' | 'heavy') => run(duel({ clk: 4, ...o }), { type: 'punch-pressed', kind });
+  const C = M.punch.st, press = (o: Partial<DuelState>, kind: 'fast' | 'heavy') => run(duel({ clk: 4, ...o }), { type: 'punch-pressed', kind });
   const a = press({ st: 50 }, 'heavy').state; assert.deepEqual([a.st, a.spent, a.punched], [50 - C, 4, 4]);
   assert.equal(press({ st: 50 }, 'fast').state.st, 50); assert.equal(press({ st: 50, status: 'stag' }, 'heavy').state.st, 50);
   const low = press({ st: C - 1 }, 'heavy'); assert.deepEqual([low.state.st, low.state.punched, types(low.events)], [C - 1, -9, ['winded']]);
@@ -318,34 +319,86 @@ test('the shield: a heavy hit opens it, quick hits bounce off until it sweeps, d
   assert.deepEqual([end.state.status, end.state.seq[0].move, types(end.events)], ['atk', 'ram', ['guard-down', 'beat-start']]);
 });
 test('every attack of boss 2 comes in its normal strings, also for a player who never leaves the shield alone', () => {
-  const F = FOES.guardian, used = new Set([...F.teach, ...F.pool1, 'grab'].flatMap(c => F.combos[c].map(b => typeof b === 'string' ? b : b[0])));
-  assert.deepEqual([...used].sort(), Object.keys(F.attacks).sort());
+  const F: Foe = FOES.guardian, used = (l: readonly string[]) => [...new Set(l.flatMap(c => F.combos[c].map(b => typeof b === 'string' ? b : b[0])))].sort();
+  assert.deepEqual(used([...F.teach, ...F.pool1, 'grab']), Object.keys(F.attacks).filter(a => a !== 'twin').sort());
+  assert.deepEqual(used([...F.teach2!, ...F.pool2]), ['grab', 'hammer', 'punch', 'twin']); // without its shield there is no sweep and no ram
   assert.ok(F.teach.includes('ram'));
 });
 test('the ram needs a perfect parry', () => {
   const hit = { ...pending({}, 'ram'), foe: FOES.guardian, seq: [{ move: 'ram', wind: 0.66, side: -1 as const }] };
   assert.equal(resolved(guardAt(hit, 10).events)!.result, 'parried');
-  assert.equal(resolved(guardAt(hit, 10 - TUNING.early + 0.001).events)!.result, 'blocked');
+  assert.equal(resolved(guardAt(hit, 10 - M.early + 0.001).events)!.result, 'blocked');
 });
 test('its shield arm throws the sweep and the ram, the other one the punch and the hammer, whatever came before', () => {
   for (const [move, side] of [['punch', 1], ['hammer', 1], ['sweep', -1], ['ram', -1]] as const) for (const last of [1, -1] as const)
     assert.equal(startBeat(shielded({ status: 'atk', side: last, seq: [{ move, wind: 1, side: 1 }] })).state.seq[0].side, side);
 });
 test('quick hits lose most of their force on its armor', () => {
-  const lost = (o: Partial<DuelState>, type: 'fast' | 'heavy') => { const s = shielded(o); return s.hp - hitBoss(s, 1, type).state.hp }, P = TUNING.punch;
+  const lost = (o: Partial<DuelState>, type: 'fast' | 'heavy') => { const s = shielded(o); return s.hp - hitBoss(s, 1, type).state.hp }, P = { ...TUNING.punch, ...M.punch };
   assert.ok(Math.abs(lost({ status: 'open' }, 'fast') - P.dmg * P.mult.open * FOES.guardian.quick) < 1e-9);
   assert.ok(Math.abs(lost({ status: 'open' }, 'heavy') - P.dmg * P.mult.open * P.heavy) < 1e-9);
 });
 test('a boss without a second phase goes straight to the finishing blow', () => {
-  const a = hitBoss(shielded({ status: 'open', hp: 1 }), 10);
+  const foe: Foe = { ...FOES.guardian, phase2At: 0 }, a = hitBoss(shielded({ foe, status: 'open', hp: 1 }), 10);
   assert.deepEqual([a.state.status, a.state.phase, a.state.hp], ['finish', 1, 0]);
-  assert.equal(beaten(shielded()).state.phase, 1);
+  assert.equal(beaten(shielded({ foe })).state.phase, 1);
+});
+const second = (o: Partial<DuelState> = {}) => shielded({ phase: 2, hp: 300, ...o });
+test('boss 2 at half health: the phase changes, guards are counted anew, and it opens with what is new, in every round', () => {
+  const half = FOES.guardian.hp / 2, a = hitBoss(shielded({ status: 'open', hp: half + 1, guards: 6, made: 12 }), 100).state;
+  assert.deepEqual([a.status, a.phase, a.hp, a.guards, a.made], ['rage', 2, half, 0, 0]);
+  const next = (o: Partial<DuelState>) => tick(second({ wait: 0, ...o }), 0.01).state;
+  for (const round of [0, 2]) for (const [made, name] of FOES.guardian.teach2!.entries()) assert.equal(next({ round, made }).last, name);
+  assert.equal(next({ made: FOES.guardian.teach2!.length, guards: 1 }).last, 'grab');
+});
+test('halved, for the Test Lab: the next punch brings phase 2, even the weakest', () => {
+  for (const foe of Object.values(FOES)) {
+    const a = halved(shielded({ foe, hp: foe.hp })); assert.deepEqual([a.phase, hitBoss(a).state.phase], [1, 2]);
+    for (const o of [{ phase: 2, hp: 300 }, { status: 'drop' as const }, { status: 'lose' as const }]) { const s = shielded({ foe, ...o }); assert.equal(halved(s), s) }
+  }
+  const one = shielded({ foe: { ...FOES.guardian, phase2At: 0 } }); assert.equal(halved(one), one);
+});
+test('provoked, for the Test Lab: a grab at once, in the phase it is in or in phase 2, and never in the middle of something else', () => {
+  const a = provoked(shielded({ status: 'guard', my: 5 }), 'grab', false, rng)!, b = provoked(shielded({ status: 'idle' }), 'grab', true, rng)!;
+  assert.deepEqual([a.state.status, a.state.seq[0].move, a.state.phase, a.state.my, types(a.events)], ['atk', 'grab', 1, TUNING.my, ['beat-start']]);
+  assert.deepEqual([b.state.phase, b.state.hp], [2, FOES.guardian.hp / 2]);
+  for (const status of ['drop', 'rage', 'throw', 'finish', 'fin', 'lose'] as const) assert.equal(provoked(shielded({ status }), 'grab', true, rng), null);
+});
+test('the drum guard of phase 2: at most twice, deflects every punch while it closes, then a heavy one opens it', () => {
+  const g = second({ status: 'guard', wait: GS.time, t: GS.deflect }), up = (o: Partial<DuelState>) => tick(second({ wait: 0, grabs: 1, ...o }), 0.01).state.status;
+  assert.deepEqual([up({ made: GS.at[0] }), up({ made: 99, guards: GS.at.length }), up({ made: GS.at[0] - 1, due: 0 })], ['guard', 'atk', 'atk']);
+  for (const type of ['fast', 'heavy'] as const) {
+    const r = hitBoss({ ...g, t: GS.deflect! - 0.01 }, 1, type);
+    assert.deepEqual([r.state.status, r.state.seq[0].move, r.state.hp, r.state.post], ['atk', 'punch', g.hp, g.post]);
+    assert.ok(types(r.events).includes('deflect'));
+  }
+  const open = hitBoss(g, 1, 'heavy'); assert.deepEqual([open.state.status, open.state.wait], ['open', GS.breakRest]);
+  const two = hitBoss(hitBoss(g).state); assert.deepEqual([two.state.status, two.state.seq[0].move], ['atk', 'punch']);
+  assert.equal(tick({ ...g, t: GS.time }, 0.01).state.seq[0].move, 'twin'); // nobody opened it
+});
+test('in phase 2 a grab that lands throws the player away, and nobody can do anything until they are back', () => {
+  const grab = (o: Partial<DuelState>) => tick(shielded({ ...pending({}, 'grab'), foe: FOES.guardian, hp: 300, st: 40, ...o }), M.late + 0.001), a = grab({ phase: 2, seq: [{ move: 'grab', wind: 0.5, side: 1 }, { move: 'punch', wind: 0.5, side: 1 }] }), s = a.state;
+  assert.deepEqual([s.status, s.wait, s.my], ['throw', FOES.guardian.throws, TUNING.my - FOES.guardian.attacks.grab.dmg]);
+  assert.deepEqual(a.events.filter(e => e.type === 'thrown').map(e => e.data), [{ time: FOES.guardian.throws }]);
+  assert.deepEqual([canPunch(s), hitBoss(s, 1, 'heavy').state.hp, hitBoss(s).events.length, dodgeAt(s, s.clk).events.length], [false, s.hp, 0, 0]);
+  const held = guardAt(s, s.clk).state; assert.deepEqual([held.status, held.guard, held.hold], ['throw', true, 0]);
+  const later = tick(held, FOES.guardian.throws! / 2).state; assert.deepEqual([later.status, later.st], ['throw', s.st]);
+  const back = tick(later, FOES.guardian.throws! / 2 + 0.01).state; assert.deepEqual([back.status, back.wait, guarding(back)], ['idle', TUNING.wait.thrown, true]);
+  assert.ok(!types(grab({ phase: 1 }).events).includes('thrown'));
+  const dead = grab({ phase: 2, my: 5 }); assert.equal(dead.state.status, 'lose'); assert.ok(!types(dead.events).includes('thrown'));
+});
+test('phase 2 of boss 2: both arms strike, its quick hits are even, the twin hammers need both arms and a perfect parry', () => {
+  for (const move of ['punch', 'hammer']) for (const last of [1, -1] as const) assert.equal(startBeat(second({ status: 'atk', side: last, seq: [{ move, wind: 1, side: 1 }] })).state.seq[0].side, last);
+  const winds = FOES.guardian.combos.drum.slice(1).map(b => b[1]); assert.ok(winds.length > 1 && winds.every(w => w === winds[0]));
+  const hit = second({ ...pending({}, 'twin'), foe: FOES.guardian, hp: 300, phase: 2 });
+  assert.deepEqual([bothArms(attackOf(hit, 'twin')), bothArms(attackOf(hit, 'grab')), bothArms(attackOf(hit, 'hammer'))], [true, true, false]);
+  assert.equal(resolved(guardAt(hit, 10).events)!.result, 'parried'); assert.equal(resolved(guardAt(hit, 10 - M.early + 0.001).events)!.result, 'blocked');
 });
 test('every sheet fits together: combos, pools and counterattacks name attacks that exist', () => {
   for (const F of Object.values(FOES) as Foe[]) {
     const name = (b: BeatDef) => typeof b === 'string' ? b : b[0];
-    for (const b of [...Object.values(F.combos).flat(), F.guard.counter, ...F.guard.over ? [F.guard.over] : []]) assert.ok(F.attacks[name(b)], name(b));
-    for (const c of [...F.teach, ...F.pool1, ...F.pool2, 'grab']) assert.ok(F.combos[c], c);
+    for (const b of [...Object.values(F.combos).flat(), ...[F.guard, F.guard.two].flatMap(g => g ? [g.counter, ...g.over ? [g.over] : []] : [])]) assert.ok(F.attacks[name(b)], name(b));
+    for (const c of [...F.teach, ...F.pool1, ...F.pool2, ...F.teach2 ?? [], 'grab']) assert.ok(F.combos[c], c);
     for (const [id, a] of Object.entries(F.attacks)) assert.ok(a.wind + a.strike > (a.tell ?? TUNING.tell), id);
   }
 });

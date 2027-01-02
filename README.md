@@ -33,7 +33,7 @@ Dodging works on blue and yellow, but costs stamina and leaves you unable to gua
 
 Parries fill the boss's posture bar until it breaks. When its health is gone, unleash a finisher. If you go down, choose between trying again and going back to the map.
 
-Each win is ranked S, A, B or C from how well you answered its attacks, the health you have left and the time. Beating a boss unlocks the next one, and the first win gives a reward: Woodclad gives the Spirit Weaving stance for duels. Mayhem has every stance from the start. The second and third boss are not in the game yet. Progress is kept in your browser.
+Each win is ranked S, A, B or C from how well you answered its attacks, the health you have left and the time. Beating a boss unlocks the next one, and the first win can give a reward: the Thunder-armored Guardian gives the Spirit Weaving stance for duels. Mayhem has every stance from the start. The third boss is not in the game yet. Progress is kept in your browser.
 
 **Guide** on the opening screen opens a panel with how to play, the current key bindings, what each setting means and an introduction to the project.
 

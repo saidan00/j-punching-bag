@@ -4,35 +4,34 @@
      boss attacks   quick: parry, or guard at a small price. Heavy: only a perfect parry, a press a little off is just a guard, which costs a lot of stamina; a dodge does not help, it follows the player. Grab: only a dodge works. A dodge takes no posture and leaves the player open for a moment
      boss attacks   a punch never stops an attack that has begun
      boss guards    a boss with guard.deflect throws back every punch while the guard is still going up. After that heavy pushes it open; quick hits bounce off, and too many of them get a fast counterattack. A boss may attack by itself when nobody opened it in time
+     throw          a boss with throws picks up a player its grab has caught, in phase 2. Until they are back nothing counts: no button, no hit, no attack, no stamina
    Not done yet: elements. That field is only carried along. */
 import { FOES } from './foes.ts';
+import { MODES } from './modes.ts';
 import type { AttackDef, AttackId, BeatDef, Foe } from './foes.ts';
+import type { Mode } from './modes.ts';
 import type { AttackType, Beat, CombatEvent, Hit, HitResolved, Side } from './events.ts';
 
 export type { AttackDef, AttackId } from './foes.ts';
 
-/** What every fight shares. What one boss does is its sheet in foes.ts */
+/** What every fight shares. What one boss does is its sheet in foes.ts, how forgiving a fight is (parry and dodge windows, what a punch does and costs) is its row in modes.ts */
 export const TUNING = {
   my: 100, stMax: 100,
   tell: 0.27, // how long the tell comes before impact
-  early: 0.17, perfect: 0.075, late: 0.055, perfectAt: 0.01, // parry window; perfectAt: center of the perfect parry
-  perfectHeavy: 0.06, // the same for a heavy attack, where nothing but a perfect parry works: 0.12 seconds in all
   spam: 0.26, guardHold: 0.15, punchDrops: 0.3, // punchDrops: after a punch the held guard is down this long. Pressing guard again brings it up at once, mashing it does not
   dodge: {
     evade: 0.30, recover: 0.15, // out of reach, then back in place but not able to guard yet
-    perfect: 0.09, perfectAt: 0.02, // perfect dodge, measured like the perfect parry
     st: 22, hype: 4, perfectHype: 18,
     rest: 0.62, perfectRest: 0.95, grabRest: 1, perfectGrabRest: 1.6, // flank open afterwards
   },
   rest: { parry: 0.95, perfect: 1.25, block: 0.62, hurt: 0.5 }, // flank open after a combo
-  wait: { land: 1.1, again: 1, stag: 0.8, guard: 0.12, rage: 0.5, idle: [0.45, 1] as const, idlePhase2: 0.65 },
+  wait: { land: 1.1, again: 1, stag: 0.8, guard: 0.12, rage: 0.5, thrown: 0.55, idle: [0.45, 1] as const, idlePhase2: 0.65 },
   parry: { hype: 13, perfectHype: 24, st: 18, perfectSt: 40, perfectPost: 1.7, maxHype: 99 },
   block: { chip: { fast: 0.06, heavy: 0.2, grab: 1 } as Record<AttackType, number>, stun: 1, tiredHype: 0.6 }, // chip: part of the damage that still gets through a guard
   hurt: { stunned: 1.3, hype: 0.45, post: 12 },
   stagger: { at: 100, time: 3, hype: 15 },
   punch: {
-    dmg: 2.1, heavy: 1.25, mult: { stag: 2.3, open: 1.35, other: 0.42 }, // heavy: heavy hits hurt this much more
-    st: 10, // stamina of a heavy punch. Quick ones are free, and so is everything while the boss's posture is broken
+    heavy: 1.25, mult: { stag: 2.3, open: 1.35, other: 0.42 }, // heavy: heavy hits hurt this much more
     beat: { gap: 0.15, early: 0.08 }, // the player's rhythm: seconds from one punch to the next, the same for every kind. early: a press this long before the beat still counts. See stances/beat.ts
     post: 2.6, lightPost: 1.1, openPost: 1.5,
     hype: 0.5, stagHype: 1.6, cap: 70, stagCap: 99,
@@ -45,11 +44,12 @@ export const TUNING = {
   combo: { window: 1.4, rage: 3.2, perHit: 0.09, cap: 20 }, // training mode
 };
 
-export type Status = 'drop' | 'idle' | 'atk' | 'guard' | 'open' | 'stag' | 'rage' | 'finish' | 'fin' | 'lose';
+export type Status = 'drop' | 'idle' | 'atk' | 'guard' | 'open' | 'stag' | 'rage' | 'throw' | 'finish' | 'fin' | 'lose';
 export interface SeqBeat { move: AttackId; wind: number; side: Side }
 
 export interface DuelState {
   foe: Foe; // whom the player is fighting
+  mode: Mode; // how forgiving this fight is
   status: Status; t: number; wait: number; clk: number;
   phase: number; round: number; hp: number; post: number; my: number; st: number; hype: number;
   seq: readonly SeqBeat[]; bi: number; bt: number; side: Side; n: number; last: string;
@@ -61,7 +61,8 @@ export interface DuelState {
   dodge: number;  // clk when the last dodge began
   spent: number;  // clk when stamina was last spent
   made: number;   // attacks made in this phase
-  grabs: number; guards: number; // made in this round
+  grabs: number;  // made in this round
+  guards: number; // made in this phase
   poked: number;  // quick hits that bounced off the guard it is holding now
   due: number;    // combos left until the next guard, for a boss with guard.every
 }
@@ -77,14 +78,14 @@ export type Action =
 export type Rng = () => number; // [0,1)
 export interface Step { state: DuelState; events: CombatEvent[] }
 
-const fresh = (foe: Foe) => ({
-  foe,
+const fresh = (foe: Foe, mode: Mode) => ({
+  foe, mode,
   status: 'drop' as Status, t: 0, phase: 1, hp: foe.hp, post: 0, my: TUNING.my, st: TUNING.stMax, hype: 0,
   seq: [] as readonly SeqBeat[], hit: null, press: -9, used: -9, stun: 0, punched: -9, dodge: -9, spent: -9, made: 0, grabs: 0, guards: 0, poked: 0, due: foe.guard.every?.[1] ?? 0,
 });
 
-export const createDuel = (foe: Foe = FOES.wooden): DuelState => ({
-  ...fresh(foe), wait: 1, clk: 0, round: 0, bi: 0, bt: 0, side: 1, n: 0, last: '',
+export const createDuel = (foe: Foe = FOES.wooden, mode: Mode = MODES.overpressure): DuelState => ({
+  ...fresh(foe, mode), wait: 1, clk: 0, round: 0, bi: 0, bt: 0, side: 1, n: 0, last: '',
   told: false, swung: false, roared: false, spam: false, guard: false, hold: 0, quiet: 0, parries: 0,
 });
 
@@ -98,12 +99,13 @@ export const offBalance = (s: DuelState): boolean => s.clk - s.dodge < TUNING.do
 /** The guard is up and in place, so it stops a quick or heavy attack */
 export const guarding = (s: DuelState): boolean => (s.guard || s.hold > 0) && !offBalance(s) && (s.press > s.punched && !s.spam || s.clk - s.punched >= TUNING.punchDrops);
 export const attackOf = (s: DuelState, move: AttackId): AttackDef => s.foe.attacks[move];
+export const bothArms = (K: AttackDef): boolean => K.type === 'grab' || !!K.both;
 export const tellOf = (s: DuelState, move: AttackId): number => attackOf(s, move).tell ?? TUNING.tell;
 
 /** What a punch costs in stamina right now */
-export const punchCost = (s: DuelState, kind?: AttackType): number => kind === 'heavy' && s.status !== 'stag' ? TUNING.punch.st : 0;
-/** While down, exhausted, dodging, or awaiting the finishing blow you cannot punch, and a heavy punch needs its stamina */
-export const canPunch = (s: DuelState, kind?: AttackType): boolean => !(s.status === 'lose' || s.stun > 0 || s.status === 'finish' || evading(s)) && s.st >= punchCost(s, kind);
+export const punchCost = (s: DuelState, kind?: AttackType): number => kind === 'heavy' && s.status !== 'stag' ? s.mode.punch.st : 0;
+/** While down, thrown, exhausted, dodging, or awaiting the finishing blow you cannot punch, and a heavy punch needs its stamina */
+export const canPunch = (s: DuelState, kind?: AttackType): boolean => !(s.status === 'lose' || s.status === 'throw' || s.stun > 0 || s.status === 'finish' || evading(s)) && s.st >= punchCost(s, kind);
 
 /** Press the finisher button. duel = null is training mode */
 export function finisherGate(rage: number, duel: DuelState | null): 'ok' | 'not-finish' | 'rage-low' {
@@ -126,11 +128,11 @@ type Out = CombatEvent[];
 
 function go(s: DuelState, status: Status) { s.status = status; s.t = 0 }
 
-function reset(s: DuelState) { Object.assign(s, fresh(s.foe)) } // n, last, clk, quiet are kept as in the trial version
+function reset(s: DuelState) { Object.assign(s, fresh(s.foe, s.mode)) } // n, last, clk, quiet are kept as in the trial version
 
 function restart(s: DuelState, out: Out) {
   s.round = 0; reset(s); go(s, 'idle'); s.wait = TUNING.wait.again;
-  out.push({ type: 'round-start', data: { round: 0 } });
+  out.push({ type: 'round-start', data: { round: 0, mode: s.mode.id } });
 }
 
 const beatInfo = (s: DuelState): Beat => {
@@ -139,7 +141,7 @@ const beatInfo = (s: DuelState): Beat => {
 };
 
 function beat(s: DuelState, out: Out) {
-  const side = attackOf(s, s.seq[s.bi].move).arm ?? s.side;
+  const side = (s.phase > 1 ? undefined : attackOf(s, s.seq[s.bi].move).arm) ?? s.side;
   s.seq = s.seq.map((b, i) => i === s.bi ? { ...b, side } : b);
   s.side = side === 1 ? -1 : 1; s.bt = 0; s.told = false; s.swung = false;
   out.push({ type: 'beat-start', data: beatInfo(s) });
@@ -153,7 +155,9 @@ const isGrab = (s: DuelState, combo: string) => !!s.foe.combos[combo]?.some(b =>
 function attack(s: DuelState, rng: Rng, out: Out) {
   const F = s.foe, G = F.grab, pool = s.phase > 1 ? F.pool2 : s.grabs ? [...F.pool1, 'grab'] : F.pool1;
   let m: string;
-  if (s.n < F.teach.length && !s.round) m = F.teach[s.n];
+  const first = s.phase > 1 ? F.teach2?.[s.made] : undefined;
+  if (first) m = first;
+  else if (s.n < F.teach.length && !s.round) m = F.teach[s.n];
   else if (!s.grabs && (s.phase > 1 || s.parries >= G.after && s.made >= G.from)) m = 'grab';
   else for (let i = 0; ; i++) {
     m = pool[rng() * pool.length | 0];
@@ -245,21 +249,25 @@ function hurt(s: DuelState, move: AttackId, side: Side, out: Out, wrong?: 'throu
   const posture = post - s.post;
   s.my -= dmg; s.hype *= TUNING.hurt.hype; s.quiet = 0; s.post = post;
   out.push(bossHit(s, move, side, { result: 'hit', damage: dmg, posture, kill: s.my <= 0, ...wrong ? { [wrong]: true } : {} }));
-  if (s.my <= 0) lose(s, out); else next(s, TUNING.rest.hurt, out);
+  if (s.my <= 0) lose(s, out);
+  else if (s.phase > 1 && s.foe.throws && attackOf(s, move).type === 'grab') { // the rest of the string is dropped
+    go(s, 'throw'); s.wait = s.foe.throws; s.guard = false; s.hold = 0;
+    out.push({ type: 'thrown', data: { time: s.wait } });
+  } else next(s, TUNING.rest.hurt, out);
 }
 
 /** Contact: dodge, parry, guard or get hit. over: the grace period for a late press has passed */
 function resolve(s: DuelState, over: boolean, out: Out) {
-  const { move, side, at } = s.hit!, d = at - s.press, D = TUNING.dodge, away = at - s.dodge; // positive d, away: pressed early
-  const type = attackOf(s, move).type, heavy = type === 'heavy', leaned = away <= D.evade && away >= -TUNING.late;
-  if (leaned && !heavy) { s.hit = null; dodged(s, move, side, Math.abs(away - D.perfectAt) <= D.perfect, out); return }
+  const { move, side, at } = s.hit!, d = at - s.press, M = s.mode, away = at - s.dodge; // positive d, away: pressed early
+  const type = attackOf(s, move).type, heavy = type === 'heavy', leaned = away <= TUNING.dodge.evade && away >= -M.late;
+  if (leaned && !heavy) { s.hit = null; dodged(s, move, side, Math.abs(away - M.dodge.perfectAt) <= M.dodge.perfect, out); return }
   if (type === 'grab') { // the hands come around any guard
-    if (over) { s.hit = null; hurt(s, move, side, out, (s.guard || s.hold > 0 || d <= TUNING.early) && 'through') }
+    if (over) { s.hit = null; hurt(s, move, side, out, (s.guard || s.hold > 0 || d <= M.early) && 'through') }
     return;
   }
-  if (!s.spam && s.press !== s.used && d <= TUNING.early && d >= -TUNING.late) {
+  if (!s.spam && s.press !== s.used && d <= M.early && d >= -M.late) {
     s.used = s.press; s.hit = null;
-    const off = d - TUNING.perfectAt, perfect = Math.abs(off) <= (heavy ? TUNING.perfectHeavy : TUNING.perfect);
+    const off = d - M.perfectAt, perfect = Math.abs(off) <= (heavy ? M.perfectHeavy : M.perfect);
     if (perfect || !heavy) parry(s, move, side, perfect, out); else block(s, move, side, out, off > 0 ? 'early' : 'late');
     return;
   }
@@ -275,7 +283,7 @@ function stepAttack(s: DuelState, dt: number, out: Out) {
   if (!s.swung) { s.swung = true; out.push({ type: 'swing', data: beatInfo(s) }) }
   const p = (s.bt - b.wind) / K.strike;
   if (p >= 1 && !s.hit) { s.hit = { move: b.move, side: b.side, at: s.clk }; resolve(s, false, out) }
-  else if (s.hit && s.clk - s.hit.at >= TUNING.late) resolve(s, true, out);
+  else if (s.hit && s.clk - s.hit.at >= s.mode.late) resolve(s, true, out);
 }
 
 /** No health left: it waits for the finishing blow */
@@ -286,12 +294,31 @@ function down(s: DuelState, out: Out) {
 /** Skip the fight: straight to waiting for the finishing blow. The game itself never asks for it, see beaten() in target/target.ts */
 export function beaten(state: DuelState): Step { const s: DuelState = { ...state, phase: state.foe.phase2At ? 2 : 1, stun: 0 }, events: Out = []; down(s, events); return { state: s, events } }
 
+/** Skip phase 1: so little above its phase change that any punch that does damage brings it. Only for the Test Lab, see halved() in target/target.ts */
+export function halved(state: DuelState): DuelState {
+  const hp = state.foe.hp * state.foe.phase2At + 0.01;
+  return state.foe.phase2At && state.phase === 1 && state.hp > hp && !['drop', 'fin', 'finish', 'lose'].includes(state.status) ? { ...state, hp } : state;
+}
+
+/** Make it start this combo right now, whatever it was doing, against a player with full health. two: in phase 2, without the roar if it was not there yet. null: not at this moment. Only for the Test Lab, see provoke() in target/target.ts */
+export function provoked(state: DuelState, combo: string, two: boolean, rng: Rng): Step | null {
+  const F = state.foe;
+  if (!F.combos[combo] || !['idle', 'atk', 'open', 'guard', 'stag'].includes(state.status)) return null;
+  const s: DuelState = { ...state, my: TUNING.my, hit: null }, events: Out = [];
+  if (two && F.phase2At && s.phase === 1) { s.phase = 2; s.hp = Math.min(s.hp, F.hp * F.phase2At); s.made = s.guards = s.post = 0 }
+  swingInto(s, F.combos[combo], rng, events);
+  return { state: s, events };
+}
+
+/** Its attack out of a guard: the answer to punches, or what it does when nobody opened it */
+const fromGuard = (s: DuelState, what: 'counter' | 'over'): BeatDef | undefined => { const G = s.foe.guard; return s.phase > 1 && G.two ? G.two[what] : G[what] };
+
 /** The player's punch hits the boss */
 function playerHit(s: DuelState, hit: Hit, rng: Rng, out: Out) {
-  if (s.status === 'rage' || s.status === 'finish' || s.status === 'drop' || s.status === 'lose') return;
+  if (s.status === 'rage' || s.status === 'throw' || s.status === 'finish' || s.status === 'drop' || s.status === 'lose') return;
   const P = TUNING.punch, F = s.foe, G = F.guard, heavy = hit.type === 'heavy', open = s.status === 'open', stag = s.status === 'stag', hp0 = s.hp, post0 = s.post;
   const shut = s.status === 'guard', deflected = shut && s.t < (G.deflect ?? 0), bounced = shut && (!heavy || deflected), pushed = shut && !bounced;
-  s.hp -= P.dmg * hit.power * (heavy ? P.heavy : 1) * (deflected ? 0 : bounced ? G.chip : (stag ? P.mult.stag : open ? P.mult.open : P.mult.other) * (heavy ? 1 : F.quick));
+  s.hp -= s.mode.punch.dmg * hit.power * (heavy ? P.heavy : 1) * (deflected ? 0 : bounced ? G.chip : (stag ? P.mult.stag : open ? P.mult.open : P.mult.other) * (heavy ? 1 : F.quick));
   s.post += bounced ? 0 : pushed ? G.breakPost : (heavy ? P.post : P.lightPost) * (open ? P.openPost : 1) * (stag ? 0 : 1);
   s.hype = Math.min(stag ? P.stagCap : P.cap, s.hype + (stag ? P.stagHype : P.hype)); // as in the trial version: above 70, a normal punch drops it back to 70
   const half = F.hp * F.phase2At, phase = half > 0 && s.phase === 1 && s.hp <= half, dead = !phase && s.hp <= 0;
@@ -299,14 +326,14 @@ function playerHit(s: DuelState, hit: Hit, rng: Rng, out: Out) {
   const damage = hp0 - Math.max(0, s.hp), posture = s.post - post0;
   out.push({ type: 'hit-resolved', data: { ...hit, result: bounced ? 'blocked' : pushed ? 'countered' : 'hit', damage, posture, kill: dead } }, { type: 'hype', data: { level: 1 } });
   if (phase) {
-    s.phase = 2; s.made = 0; s.post = 0; s.hit = null; go(s, 'rage');
+    s.phase = 2; s.made = 0; s.guards = 0; s.post = 0; s.hit = null; go(s, 'rage');
     out.push({ type: 'phase-change', data: { phase: 2 } }, { type: 'hype', data: { level: 4 } });
   } else if (dead) {
     down(s, out);
   } else if (s.post >= TUNING.stagger.at && !stag) breakPosture(s, out);
   else if (pushed) { go(s, 'open'); s.wait = G.breakRest; out.push({ type: 'guard-break', data: {} }) }
-  else if (deflected) { out.push({ type: 'deflect', data: {} }); swingInto(s, [G.counter], rng, out) }
-  else if (bounced && ++s.poked >= G.patience) swingInto(s, [G.counter], rng, out);
+  else if (deflected) { out.push({ type: 'deflect', data: {} }); swingInto(s, [fromGuard(s, 'counter')!], rng, out) }
+  else if (bounced && ++s.poked >= G.patience) swingInto(s, [fromGuard(s, 'counter')!], rng, out);
 }
 
 function tick(s: DuelState, dt: number, raw: number, busy: boolean, rng: Rng, out: Out) {
@@ -320,13 +347,14 @@ function tick(s: DuelState, dt: number, raw: number, busy: boolean, rng: Rng, ou
   else if (s.status === 'idle') { if (s.t >= s.wait) decide(s, rng, out) }
   else if (s.status === 'guard') {
     if (s.t >= s.wait / sp) {
-      const over = s.foe.guard.over; out.push({ type: 'guard-down', data: {} });
+      const over = fromGuard(s, 'over'); out.push({ type: 'guard-down', data: {} });
       if (over) swingInto(s, [over], rng, out); else { go(s, 'idle'); s.wait = W.guard }
     }
   }
   else if (s.status === 'open') {
     if (s.t >= s.wait / sp) { go(s, 'idle'); s.wait = (W.idle[0] + rng() * (W.idle[1] - W.idle[0])) / sp * (s.phase > 1 ? W.idlePhase2 : 1) }
   }
+  else if (s.status === 'throw') { if (s.t >= s.wait) { go(s, 'idle'); s.wait = W.thrown } }
   else if (s.status === 'stag') { if (s.t >= s.wait) { go(s, 'idle'); s.wait = W.stag } }
   else if (s.status === 'rage') {
     if (s.t >= TUNING.rage.roarAt && !s.roared) { s.roared = true; out.push({ type: 'roar', data: {} }) }
@@ -337,7 +365,7 @@ function tick(s: DuelState, dt: number, raw: number, busy: boolean, rng: Rng, ou
   s.quiet += dt;
   if (s.quiet > D.hypeAfter && s.status !== 'finish' && s.status !== 'stag') s.hype = Math.max(0, s.hype - D.hype * dt);
   if (s.quiet > D.postAfter && s.status !== 'stag') s.post = Math.max(0, s.post - D.post * dt);
-  if (!offBalance(s) && s.clk - s.spent >= TUNING.regen.pause) s.st = Math.min(TUNING.stMax, s.st + (s.guard || s.hold > 0 ? TUNING.regen.guard : TUNING.regen.idle) * dt);
+  if (s.status !== 'throw' && !offBalance(s) && s.clk - s.spent >= TUNING.regen.pause) s.st = Math.min(TUNING.stMax, s.st + (s.guard || s.hold > 0 ? TUNING.regen.guard : TUNING.regen.idle) * dt);
 }
 
 export function reduce(state: DuelState, a: Action, rng: Rng): Step {
@@ -348,7 +376,7 @@ export function reduce(state: DuelState, a: Action, rng: Rng): Step {
       if (!a.down) { s.guard = false; break }
       if (s.status === 'lose') { if (s.t > TUNING.loseRestartAfter) restart(s, out); break }
       if (a.busy || s.stun > 0) break;
-      if (offBalance(s)) { s.guard = true; break } // held: it goes up as soon as the player is back in place
+      if (offBalance(s) || s.status === 'throw') { s.guard = true; break } // held: it goes up as soon as the player is back in place
       {
         const now = s.clk + (a.offset ?? 0);
         s.spam = now - s.press < TUNING.spam && s.used !== s.press;
@@ -357,7 +385,7 @@ export function reduce(state: DuelState, a: Action, rng: Rng): Step {
       }
       break;
     case 'dodge': {
-      if (a.busy || s.stun > 0 || offBalance(s) || s.status === 'lose' || s.status === 'drop' || s.status === 'finish' || s.status === 'fin') break;
+      if (a.busy || s.stun > 0 || offBalance(s) || s.status === 'lose' || s.status === 'throw' || s.status === 'drop' || s.status === 'finish' || s.status === 'fin') break;
       if (s.st < TUNING.dodge.st) { out.push({ type: 'dodge', data: { side: s.side, ok: false } }); break }
       const b = s.status === 'atk' ? s.seq[s.bi] : null, side = (b ? -b.side : s.side) as Side; // away from the fist
       s.st -= TUNING.dodge.st; s.spent = s.clk; s.dodge = s.clk + (a.offset ?? 0); s.hold = 0;
@@ -374,7 +402,7 @@ export function reduce(state: DuelState, a: Action, rng: Rng): Step {
     case 'land': // the opponent just touched down: after a finisher, move to the next round
       if (s.status === 'fin') s.round++;
       reset(s); go(s, 'idle'); s.wait = TUNING.wait.land;
-      out.push({ type: 'round-start', data: { round: s.round } });
+      out.push({ type: 'round-start', data: { round: s.round, mode: s.mode.id } });
       break;
   }
   return { state: s, events: out };

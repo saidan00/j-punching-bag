@@ -49,6 +49,8 @@ export interface Target {
   readonly body: Body;
   /** Point on the body surface: angle around the body (0 is the player's side), height relative to mid body */
   surface(ang: number, y: number): number[];
+  /** How high a piercing finisher goes through it, from the middle of the body. Left out: .20 */
+  pierceAt?: number;
   /** The middle of the body's lowest edge (hem, soles), from mid body, in its frame: a finisher that draws a floor centers it there. Not part of `pendulum`, so every new body has to say it */
   readonly foot: readonly number[];
   /** Rules: how this blow lands, how much is lost. Only computes, changes nothing yet */
@@ -90,14 +92,18 @@ export interface Target {
   dodge?(at?: number): void;
   /** The player's hand while guarding (h.phase === 'guard') */
   guardPose?(h: any): void;
-  /** Tutorial cards: lessons lists them, demo plays one over and over (null: back to the fight, false: not now), lesson tells how far the clip is and which button it is pressing */
+  /** Tutorial cards: lessons lists them, demo plays one over and over (null: back to the fight, false: not now), lesson tells how far the clip is which button it is pressing, and which buttons the card is about */
   lessons?: readonly string[];
   demo?(id: string | null): boolean;
-  lesson?: { readonly k: number; readonly press: string };
+  lesson?: { readonly k: number; readonly press: string; readonly keys: readonly string[] };
   /** If a finisher cannot be used yet, returns the name of a hint in LANG */
   noFinisher?(): string | null;
   /** Skip the fight: wait for the finishing blow right now. Every boss needs it, the Test Lab (src/lab/) is built on it */
   beaten?(): void;
+  /** For the Test Lab: the next punch that does damage brings phase 2. Called again and again, does nothing where it does not fit */
+  halved?(): void;
+  /** For the Test Lab: it starts this combo now. two: in phase 2. false: not possible at this moment, ask again */
+  provoke?(combo: string, two: boolean): boolean;
   /** Ways to look at the body in the Test Lab: rows of buttons, by name. The first of each row is how it starts */
   looks?: Record<string, Record<string, () => void>>;
 }

@@ -27,14 +27,14 @@ Run `npm install` once. The browser tests need an installed Chrome. They ask for
 | Command | What it does |
 |---|---|
 | `npm run check` | Names, `late.ts` count, import rules, then `tsc`. Seconds |
-| `npm run lab` | Opens the **Test Lab** in the browser (dev server, http://localhost:5182/?lab): play any finisher on any boss or the bag without fighting, or press Fight for a real fight, also against a boss players cannot reach yet, slow down, stop, go frame by frame. See `src/lab/` in [core.md](core.md#files) |
+| `npm run lab` | Opens the **Test Lab** in the browser (dev server, http://localhost:5182/?lab): play any finisher on any boss or the bag without fighting, or press Fight for a real fight (Fight phase 2: the first punch that does damage starts phase 2; Grab: the boss grabs at once), also against a boss players cannot reach yet, slow down, stop, go frame by frame. See `src/lab/` in [core.md](core.md#files) |
 | `node tests/beat.mjs` | The player's rhythm in the real game: hammers the buttons with every stance, in a fight and on the bag, about 15 seconds |
 | `node tests/lab.mjs` | Plays every finisher on every boss and the bag in the Test Lab, about a minute and a half. Finisher ids for only some of them, `--who=guardian` for one opponent (scene id), `--look=2` to press one of its `looks` first (phase 2), `--save` for pictures in `tests/.out` |
 | `node tests/looks.mjs <scene id>` | Pictures of a boss's body (`duel` is boss 1) from every row of its `looks`, about half a minute, in `tests/.out`. `--portrait` for a phone, `--phase=1` for only one of its sheets, `--one="Phase=2,Side=Back"` for one large picture, `--docs` to save the sheets in the boss's design folder |
 | `npm run test:unit` | Unit tests of `src/combat/`, `src/bosses/progress.ts`, `src/core/save.ts`, `src/cloud/merge.ts`, `src/stances/` and `src/ui/pad-map.ts` |
 | `node tests/cloud-sql.mjs` | Runs `supabase/*.sql` in a local Postgres (PGlite, no network), syncs two devices through it, and proves that every rule taken away is noticed. About 11 seconds. Run it after touching `supabase/` or `src/cloud/` |
 | `npm run test:all` | All 15 picture scenarios in three parallel groups, about a minute |
-| `npm run test:targets` | Every finisher and stance against a dummy target and the wooden boss. Run it after touching an attack or a target |
+| `npm run test:targets` | Every finisher and stance against a dummy target and a boss (boss 1, or `--who=guardian`). Run it after touching an attack or a target |
 | `npm run test:play` | Seven bots play the real duel with the real buttons: right answers win with three stances, mashing or holding one button loses, and nothing is left over afterwards. Balance itself is checked by `src/combat/bots.test.ts` |
 | `npm run test:input` | Keys, taps, a pretend controller (moves, finishers, menus, rebinding, guard timing, dodge), button layout at many screen sizes. Run it after touching `src/ui/`, `src/index.html` or `src/style.css`; `node tests/input.mjs --look <folder>` also saves pictures |
 | `npm run test:menu` | Opening screen, map, fight, results with keys and a pretend controller; pause, giving up, rewards, the save; the tutorial cards; menu layout at ten screen sizes in both languages. A test build starts in training unless the address has `?menu` |
