@@ -31,7 +31,7 @@ import type {Pose14} from '../rig.ts';
 type BossHit=HitResolved&{side:Side};
 export const duEl={box:$('#duel'),hp:$('#duHp'),lag:$('#duLag'),post:$('#duPost'),my:$('#duMy'),st:$('#duSt'),tip:$('#duTip'),end:$('#duEnd')};
 /* The body of whoever is fighting */
-const duSet=(p:Pose14)=>duel.who.body.set(p),duKick=(i:number,...v:number[])=>duel.who.body.kick(i,...v),duFist=(i:number)=>duel.who.body.fist(i),stiff=(w:number)=>{duel.who.body.rig.w=w},big=(move:string)=>duel.who.big.includes(move),pair=(move:string)=>bothArms(attackOf(duel.s,move)); // pair: thrown with both arms
+const duSet=(p:Pose14)=>duel.who.body.set(p),duKick=(i:number,...v:number[])=>duel.who.body.kick(i,...v),duFist=(i:number)=>duel.who.body.fist(i),stiff=(w:number)=>{duel.who.body.rig.w=w},big=(move:string)=>duel.who.big.includes(move),pair=(move:string)=>bothArms(attackOf(duel.s,move)),caught=(move:string)=>!!attackOf(duel.s,move).grab; // pair: thrown with both arms. caught: a hand that catches, not just any yellow attack
 export const duTip=(s:string,secs=0)=>{duEl.tip.textContent=s;duEl.tip.hidden=!s;duel.tipT=secs}; // secs: goes away by itself after this long
 
 /* Graphics cards only really build a shader on its first draw (a hitch of up to .4 seconds on AMD), so warm up every effect off screen while the opponent is still falling; don't let it land on the first parry */
@@ -50,24 +50,25 @@ function duSlow(k:number,t:number){if(REDUCED)k=Math.max(k,.6);game.slow=k;duel.
 /* ── Boss attacks ── */
 function duBeat({index,move:k,type,side:s}:Beat){ // take the wind-up pose for this beat
   const D=duel,F=D.who;D.glow[s<0?0:1]=DU_TELL[type];D.from=null;
-  if(type==='grab'){ // both arms spread wide, and the color drains out of everything but its fists
-    D.glow=[DU_TELL.grab,DU_TELL.grab];D.grayTo=.72;D.grayK=9;stiff(F.heft[k]!);duSet(F.pose.windUp(k,s));
-    if(live())duPlay('heave',.8,0,1.25);if(!D.slips)duTip(tr('duGrab'+how(),label('dodge')),2.2);return}
-  if(pair(k))D.glow=[DU_TELL[type],DU_TELL[type]];stiff(F.heft[k]!*(index?1.35:1));
+  if(pair(k))D.glow=[DU_TELL[type],DU_TELL[type]];
+  if(type==='dodge'){ // the color drains out of everything but what strikes
+    D.grayTo=.72;D.grayK=9;stiff(F.heft[k]!);duSet(F.pose.windUp(k,s));
+    if(live())duPlay('heave',.8,0,1.25);if(!D.slips)duTip(pair(k)?tr('duGrab'+how(),label('dodge')):tr('duNoGuard'),2.2);return} // the first line speaks of two arms
+  stiff(F.heft[k]!*(index?1.35:1));
   duSet(F.pose.windUp(k,s));
   if(live())F.wind(k,s);
 }
-/* The "!" of a grab: outside the boss's own left fist, on the right of the screen, so its face stays free. On a narrow screen it goes as far as the edge, and under the combo when that is in the way */
+/* The "!" of a yellow attack: outside the boss's own left fist, on the right of the screen, so its face stays free. On a narrow screen it goes as far as the edge, and under the combo when that is in the way */
 function duBang(){
   const[fx,fy]=project(duFist(1)) as [number,number],u=pxPerUnit(BR),size=Math.min(u*.69,view.W*.17),x=Math.min(view.W-size*.3-6,fx+u*.40+size*.2),c=$('#combo'),r=c.getBoundingClientRect(),hid=c.classList.contains('on')&&x+size*.3>r.left&&x-size*.3<r.right&&fy-size*.6<r.bottom&&fy+size*.6>r.top;
   (FX as Dot[]).push({k:'word',s:'!',x,y:hid?r.bottom+size*.8:fy,size,rot:.08,t:0,life:.42,fill:'#ffd21a'});
 }
 function duTell({type,move:k,side:s}:Beat){const D=duel,i=s<0?0:1;
-  if(type==='grab'){for(const j of[0,1])D.fx.push({k:0,at:()=>duFist(j),r:1.5,t:0,life:.40,a:j?-.3:.3,c:DU_TELL.grab});duBang();if(live())duPlay('alert',.9);return}
+  if(type==='dodge'){for(const j of pair(k)?[0,1]:[i])D.fx.push({k:0,at:()=>D.who.body.flash?.(j,k)??duFist(j),r:1.5,t:0,life:.40,a:j?-.3:.3,c:DU_TELL.dodge});duBang();if(live())duPlay('alert',.9);return}
   for(const j of pair(k)?[0,1]:[i])D.fx.push({k:0,at:()=>D.who.body.flash?.(j,k)??duFist(j),r:type==='heavy'?1.5:1.25,t:0,life:.27,a:(j===i?s:-s)*.25,c:DU_TELL[type]});if(live())duPlay('tell',type==='heavy'?.75:.5,s*.5,type==='heavy'?.72:1)}
 function duSwing({move:k,type,side:s}:Beat){ // start the swing: remember where the fist is, duArm() in fight.ts carries it on
   const D=duel,F=D.who;D.from=F.body.rig.x.slice(8,14);stiff(24);duSet(F.pose.swing(k,s));
-  if(live()){const[gain,rate]=F.whoosh(k);duPlay('swing',gain,type==='grab'?0:s*.5,rate)}
+  if(live()){const[gain,rate]=F.whoosh(k);duPlay('swing',gain,type==='dodge'&&pair(k)?0:s*.5,rate)}
 }
 function duOpen(){stiff(9);duSet(duel.who.pose.open)}
 
@@ -77,12 +78,12 @@ function duDodge({side:s,ok}:{side:Side;ok:boolean}){
   const D=duel;if(!ok){duShort();return}
   D.leanTo=s*(REDUCED?.45:1);D.leanT=TUNING.dodge.evade+.04;buzz(1,12);if(live())duPlay('dash',.8,s*.4);
 }
-function duDodged({type,perfect}:BossHit){
-  const D=duel,grab=type==='grab';D.leanT=Math.max(D.leanT,.16);D.grayTo=0;D.grayK=30;if(grab&&!D.slips++||D.tipT>0)duTip('');
+function duDodged({type,move,perfect}:BossHit){
+  const D=duel,yellow=type==='dodge';D.leanT=Math.max(D.leanT,.16);D.grayTo=0;D.grayK=30;if(yellow&&!D.slips++||D.tipT>0)duTip('');
   if(!perfect){duWord(tr('duDodge'),0,.42,.62,'#fff',.5);buzz(2,24);return}
   D.gray=0;setGray(0);D.lines=1;stage.blink=1;game.flash=Math.max(game.flash,.2);if(!REDUCED)D.czTo=.30;duWord(tr('duDodgePerfect'),0,.55,1,'#ffe15a');buzz(3,18,30,60);
-  duSlow(grab?.24:.32,grab?.50:.30);if(live()){duDuck(.16,.42);duPlay('perfect',.8,0,1.18)}
-  if(D.state==='open'){stiff(8);duSet(D.who.pose.slipped(grab,D.leanTo));duKick(2,2.5)} // it falls forward through the empty spot, wide open. Never sideways: the player is the one who moved
+  duSlow(yellow?.24:.32,yellow?.50:.30);if(live()){duDuck(.16,.42);duPlay('perfect',.8,0,1.18)}
+  if(D.state==='open'){stiff(8);duSet(D.who.pose.slipped(caught(move),D.leanTo));duKick(2,2.5)} // it falls forward through the empty spot, wide open. Never sideways: the player is the one who moved
 }
 /* ── The boss guards ── */
 function duShield(){stiff(17);duSet(duel.who.pose.shield);if(live())duPlay('raise',.9,0,.7)}
@@ -119,8 +120,8 @@ function duBlock({move,side:s,missed}:BossHit){
 }
 export function handsOff(){for(const h of hands as unknown as Hand[])if(h.phase==='out'||h.phase==='hold'){h.cmd??={K:(KINDS as Record<string,Move>).straight};h.from=clonePose(h.pose);h.phase='back';h.t=0;h.queue=null}dropPunch()} // hit or deflected while punching: both hands come back
 function duTired(){duKnock(0,[.5,-.35,.3]);duWord(tr('duTired'),0,.2,.85,'#cfcdf3');if(live())duPlay('hurt',.8,0,.8)}
-function duHurt({move,side:s,type,through,chased}:BossHit){
-  const D=duel,slam=big(move);D.grayTo=0;D.grayK=2.2;if(type==='grab'){duKnock(0,[.5,-.4,.3]);game.kzTo=0;game.kv-=6}if(through||chased)duTip(tr(through?'duNoGuard':'duNoDodge'),2.4);if(chased)D.leanT=0; // grabbed: yanked forward. Caught while dodging: thrown back to the middle
+function duHurt({move,side:s,through,chased}:BossHit){
+  const D=duel,slam=big(move);D.grayTo=0;D.grayK=2.2;if(caught(move)){duKnock(0,[.5,-.4,.3]);game.kzTo=0;game.kv-=6}if(through||chased)duTip(tr(through?'duNoGuard':'duNoDodge'),2.4);if(chased)D.leanT=0; // grabbed: yanked forward. Caught while dodging: thrown back to the middle
   game.stop=Math.max(game.stop,.06);if(opts.shake){quake(slam?.95:.6,slam?14:8);game.lean=clamp(game.lean-s*.9,-1,1)}if(!REDUCED)D.cr=-s*(slam?.10:.06);game.kv+=slam?4:2.4;
   handsOff();
   duEl.box.classList.remove('ouch');void duEl.box.offsetWidth;duEl.box.classList.add('ouch');buzz(3,90);if(live()){duPlay('hurt',slam?1.15:.9,s*.2,slam?.85:1);duDuck(.45,.3)}

@@ -205,7 +205,8 @@ The blazing cleave hardly changed this when tried. Bots do not get confused, peo
 
 **Rules and texts**
 
-- **Missing in the rules,** all to be switches in the sheet of a boss: yellow without a grab (today a thrust would be a `grab`: `isGrab()` would take it for the first one, and `throws` would launch the player after it), a false tell inside an attack and its price, a wind-up drawn at random, strings that join only after the first grab. The honest first attack of phase 2 can go into `teach2`.
+- **Thrust and grab are both `type: 'dodge'`,** but only the grab gets `grab: true`. So only the grab throws the player in phase 2 (`throws`), and the thrust just hurts. Neither gets `both`, each belongs to one arm.
+- **Missing in the rules,** all to be switches in the sheet of a boss: a false tell inside an attack and its price, a wind-up drawn at random, strings that join only after the first grab. The honest first attack of phase 2 can go into `teach2`.
 - **Words on the screen and tutorial clips** must know that the first flash was a lie, or they name the wrong button.
 
 ## Still open

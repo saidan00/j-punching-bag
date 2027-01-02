@@ -34,7 +34,7 @@ Players can fight it, after boss 1. Left to do:
 Design: [docs/bosses/swordsman/](bosses/swordsman/README.md), body built, move set proposed and waiting for approval.
 
 - [ ] N6.0 *You:* approve the move set and the pictures of the wind-ups. The checked cut, the X cut and the blazing cleave of both phases, and the sword launch are done
-- [ ] N6.1 Honest attacks and strings of both phases, with a yellow attack that is no grab
+- [ ] N6.1 Honest attacks and strings of both phases
 - [ ] N6.2 Feints, their price in stamina, and a bot that falls for them
 - [ ] N6.3 Phase 2 changes element, arena, music, and its grab plays the [sword launch](bosses/swordsman/moves.md#sword-launch-hất-kiếm)
 - [ ] N6.4 Tutorial card: watch the last color; when the boss changes element, switch stance

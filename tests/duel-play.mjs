@@ -18,7 +18,7 @@ function play(c){
     const d=c.jitter?U(6,36):1000/60;time+=d/1000;TT.step(1,d);gray=Math.max(gray,D.gray);if(D.state!==was){was=D.state;seen[was]=(seen[was]||0)+1}
     if(rel>=0&&rel--===0)TG.release('guard');
     if(c.spam&&R()<.12){TG.press(c.spam);rel=2}if(c.hold&&!D.guard)TG.press('guard');
-    if(D.state==='atk'&&D.told&&c.parry){const b=D.seq[D.bi],k=D.n+':'+D.made+':'+D.bi;if(k!==key){key=k;types[b.k]=(types[b.k]||0)+1;plan={id:A[b.k].type==='grab'?'dodge':'guard',at:U(...c.parry)}}
+    if(D.state==='atk'&&D.told&&c.parry){const b=D.seq[D.bi],k=D.n+':'+D.made+':'+D.bi;if(k!==key){key=k;types[b.k]=(types[b.k]||0)+1;plan={id:A[b.k].type==='dodge'?'dodge':'guard',at:U(...c.parry)}}
       if(plan&&(b.wind+A[b.k].strike-D.bt)/1.1<=Math.max(.01,plan.at)){TG.press(plan.id);if(plan.id==='guard')rel=4;plan=null}}
     if(c.mash){if(R()<.13)TG.press(pick(R()<.5?'fast':'heavy'))}
     else if(D.state==='open'||D.state==='stag'){if((c.read||c.hit)&&R()<.13)TG.press(pick('heavy'))}

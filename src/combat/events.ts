@@ -3,7 +3,7 @@
 import type { ElementId } from './elements.ts';
 import type { ModeId } from './modes.ts';
 
-export type AttackType = 'fast' | 'heavy' | 'grab';
+export type AttackType = 'fast' | 'heavy' | 'dodge'; // what answers it, and so its color: blue, red, yellow. dodge: no guard stops it, whatever strikes. Whether it also catches the player is AttackDef.grab
 export type Effect = 'blunt' | 'slash' | 'pierce' | 'burn' | 'freeze' | 'shock' | 'crush';
 export type Vec3 = readonly [number, number, number];
 export type Side = -1 | 1;

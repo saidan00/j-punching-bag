@@ -75,7 +75,7 @@ function duReact({effect,at:w,power:p,result,side:s=0}:Omit<HitResolved,'side'>&
 }
 
 /* ── Every frame ── */
-function duArm(b:SeqBeat,bt:number){ // bring the fist being thrown to where my hand is; a grab and a blow with both arms bring both. It goes for the place where the player stood, so whoever stepped aside sees it pass by. A heavy attack follows the player instead
+function duArm(b:SeqBeat,bt:number){ // bring the fist being thrown to where my hand is; a blow with both arms brings both. It goes for the place where the player stood, so whoever stepped aside sees it pass by. A heavy attack follows the player instead
   const D=duel,k=b.move,K=attackOf(D.s,k),{type,strike}=K,{body,reach}=D.who,x=body.rig,p=clamp((bt-b.wind)/strike,0,1),e=Math.pow(p,1.9),u=1-e;
   for(const s of bothArms(K)?[-1,1]:[b.side]){const i=s<0?0:1,w=reach.at(k,s),T=body.local([w[0]!+(type==='heavy'?duel.lean*SLIDE:0),w[1]!,w[2]!]),A=D.from!.slice(i*3,i*3+3),c=reach.via(k,s,A,T);
   for(let j=0;j<3;j++){x.x[8+i*3+j]=u*u*A[j]+2*u*e*c[j]+e*e*T[j];x.v[8+i*3+j]=0}}
@@ -89,7 +89,7 @@ function duStep(dt:number,raw:number){
   D.cz+=(D.czTo-D.cz)*(1-Math.exp(-raw*(D.czTo?16:6)));D.cr*=Math.exp(-raw*5.5);D.lines=Math.max(0,D.lines-raw*3.2);D.white*=Math.exp(-raw*11);
   D.leanT-=dt;D.lean+=((D.leanT>0?D.leanTo:0)-D.lean)*(1-Math.exp(-dt*(D.leanT>0?22:10)));if(Math.abs(D.lean)<.001)D.lean=0;D.trail+=(D.lean-D.trail)*(1-Math.exp(-dt*11));if(!D.lean&&Math.abs(D.trail)<.001)D.trail=0;
   if(game.busy)D.grayK=12;const K=b&&attackOf(was,b.move),both=K&&bothArms(K),mine=(i:number)=>both||b&&(b.side<0?0:1)===i;
-  if(!K||K.type!=='grab')D.grayTo=0;D.gray+=(D.grayTo-D.gray)*(1-Math.exp(-raw*D.grayK));if(Math.abs(D.grayTo-D.gray)<.01)D.gray=D.grayTo;setGray(D.gray);
+  if(!K||K.type!=='dodge')D.grayTo=0;D.gray+=(D.grayTo-D.gray)*(1-Math.exp(-raw*D.grayK));if(Math.abs(D.grayTo-D.gray)<.01)D.gray=D.grayTo;setGray(D.gray);
   if(D.tipT>0&&(D.tipT-=raw)<=0)duTip('');
   const near=ease(D.post,45,100)*.75;D.crack=lerp(D.crack,S==='stag'||S==='finish'||S==='fin'?1:near,1-Math.exp(-raw*5));
   const on=S==='finish'?1.4+.9*Math.sin(t*9):S==='stag'?1.5+.6*Math.sin(t*14):S==='rage'&&t<.95?.15:1+.15*Math.sin(t*3);D.core=lerp(D.core,on,1-Math.exp(-raw*7));

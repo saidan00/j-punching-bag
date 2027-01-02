@@ -9665,13 +9665,15 @@ void main(){
 					post: 30
 				},
 				grab: {
-					type: "grab",
+					type: "dodge",
 					wind: .8,
 					strike: .16,
 					dmg: 22,
 					st: 0,
 					post: 0,
-					tell: .42
+					tell: .42,
+					both: true,
+					grab: true
 				}
 			},
 			combos: {
@@ -9784,13 +9786,15 @@ void main(){
 					both: true
 				},
 				grab: {
-					type: "grab",
+					type: "dodge",
 					wind: .88,
 					strike: .17,
 					dmg: 22,
 					st: 0,
 					post: 0,
-					tell: .42
+					tell: .42,
+					both: true,
+					grab: true
 				}
 			},
 			combos: {
@@ -10097,7 +10101,7 @@ void main(){
 	}
 	/** The player leaned out of the way. The dodge that just worked is used up: a perfect one lets the player act again at once */
 	function dodged(s, move, side, perfect, out) {
-		const D = TUNING.dodge, grab = attackOf(s, move).type === "grab";
+		const D = TUNING.dodge, yellow = attackOf(s, move).type === "dodge";
 		s.hype = Math.min(TUNING.parry.maxHype, s.hype + (perfect ? D.perfectHype : D.hype));
 		s.quiet = 0;
 		if (perfect) s.dodge = -9;
@@ -10111,9 +10115,9 @@ void main(){
 			type: "hype",
 			data: { level: perfect ? 3 : 2 }
 		});
-		next(s, grab ? perfect ? D.perfectGrabRest : D.grabRest : perfect ? D.perfectRest : D.rest, out);
+		next(s, yellow ? perfect ? D.perfectYellowRest : D.yellowRest : perfect ? D.perfectRest : D.rest, out);
 	}
-	/** wrong: the player did something, but it is no answer to this attack. 'through': guarded a grab, 'chased': dodged a heavy attack */
+	/** wrong: the player did something, but it is no answer to this attack. 'through': guarded a dodge-only attack, 'chased': dodged a heavy attack */
 	function hurt$1(s, move, side, out, wrong) {
 		const dmg = attackOf(s, move).dmg * (s.stun > 0 ? TUNING.hurt.stunned : 1), post = Math.max(0, s.post - TUNING.hurt.post);
 		const posture = post - s.post;
@@ -10129,7 +10133,7 @@ void main(){
 			...wrong ? { [wrong]: true } : {}
 		}));
 		if (s.my <= 0) lose$1(s, out);
-		else if (s.phase > 1 && s.foe.throws && attackOf(s, move).type === "grab") {
+		else if (s.phase > 1 && s.foe.throws && attackOf(s, move).grab) {
 			go$1(s, "throw");
 			s.wait = s.foe.throws;
 			s.guard = false;
@@ -10149,7 +10153,7 @@ void main(){
 			dodged(s, move, side, Math.abs(away - M.dodge.perfectAt) <= M.dodge.perfect, out);
 			return;
 		}
-		if (type === "grab") {
+		if (type === "dodge") {
 			if (over) {
 				s.hit = null;
 				hurt$1(s, move, side, out, (s.guard || s.hold > 0 || d <= M.early) && "through");
@@ -10500,8 +10504,8 @@ void main(){
 				perfectHype: 18,
 				rest: .62,
 				perfectRest: .95,
-				grabRest: 1,
-				perfectGrabRest: 1.6
+				yellowRest: 1,
+				perfectYellowRest: 1.6
 			},
 			rest: {
 				parry: .95,
@@ -10531,7 +10535,7 @@ void main(){
 				chip: {
 					fast: .06,
 					heavy: .2,
-					grab: 1
+					dodge: 1
 				},
 				stun: 1,
 				tiredHype: .6
@@ -10642,7 +10646,7 @@ void main(){
 		/** The guard is up and in place, so it stops a quick or heavy attack */
 		guarding = (s) => (s.guard || s.hold > 0) && !offBalance(s) && (s.press > s.punched && !s.spam || s.clk - s.punched >= TUNING.punchDrops);
 		attackOf = (s, move) => s.foe.attacks[move];
-		bothArms = (K) => K.type === "grab" || !!K.both;
+		bothArms = (K) => !!K.both;
 		tellOf = (s, move) => attackOf(s, move).tell ?? TUNING.tell;
 		/** What a punch costs in stamina right now */
 		punchCost = (s, kind) => kind === "heavy" && s.status !== "stag" ? s.mode.punch.st : 0;
@@ -10660,7 +10664,7 @@ void main(){
 				side: b.side
 			};
 		};
-		isGrab = (s, combo) => !!s.foe.combos[combo]?.some((b) => attackOf(s, typeof b === "string" ? b : b[0]).type === "grab");
+		isGrab = (s, combo) => !!s.foe.combos[combo]?.some((b) => attackOf(s, typeof b === "string" ? b : b[0]).grab);
 		/** Its attack out of a guard: the answer to punches, or what it does when nobody opened it */
 		fromGuard = (s, what) => {
 			const G = s.foe.guard;
@@ -27684,7 +27688,7 @@ void main(){ float c=cos(uS.z),s=sin(uS.z),l=length(vP),a=0.,w=0.; vec2 p=mat2(c
 				.1,
 				.05
 			],
-			grab: [
+			dodge: [
 				1,
 				.8,
 				.06
@@ -28362,17 +28366,16 @@ void main(){
 		const D = duel, F = D.who;
 		D.glow[s < 0 ? 0 : 1] = DU_TELL[type];
 		D.from = null;
-		if (type === "grab") {
-			D.glow = [DU_TELL.grab, DU_TELL.grab];
+		if (pair(k)) D.glow = [DU_TELL[type], DU_TELL[type]];
+		if (type === "dodge") {
 			D.grayTo = .72;
 			D.grayK = 9;
 			stiff(F.heft[k]);
 			duSet$1(F.pose.windUp(k, s));
 			if (live()) duPlay("heave", .8, 0, 1.25);
-			if (!D.slips) duTip(tr("duGrab" + how(), label("dodge")), 2.2);
+			if (!D.slips) duTip(pair(k) ? tr("duGrab" + how(), label("dodge")) : tr("duNoGuard"), 2.2);
 			return;
 		}
-		if (pair(k)) D.glow = [DU_TELL[type], DU_TELL[type]];
 		stiff(F.heft[k] * (index ? 1.35 : 1));
 		duSet$1(F.pose.windUp(k, s));
 		if (live()) F.wind(k, s);
@@ -28393,15 +28396,15 @@ void main(){
 	}
 	function duTell({ type, move: k, side: s }) {
 		const D = duel, i = s < 0 ? 0 : 1;
-		if (type === "grab") {
-			for (const j of [0, 1]) D.fx.push({
+		if (type === "dodge") {
+			for (const j of pair(k) ? [0, 1] : [i]) D.fx.push({
 				k: 0,
-				at: () => duFist$1(j),
+				at: () => D.who.body.flash?.(j, k) ?? duFist$1(j),
 				r: 1.5,
 				t: 0,
 				life: .4,
 				a: j ? -.3 : .3,
-				c: DU_TELL.grab
+				c: DU_TELL.dodge
 			});
 			duBang();
 			if (live()) duPlay("alert", .9);
@@ -28425,7 +28428,7 @@ void main(){
 		duSet$1(F.pose.swing(k, s));
 		if (live()) {
 			const [gain, rate] = F.whoosh(k);
-			duPlay("swing", gain, type === "grab" ? 0 : s * .5, rate);
+			duPlay("swing", gain, type === "dodge" && pair(k) ? 0 : s * .5, rate);
 		}
 	}
 	function duOpen() {
@@ -28448,12 +28451,12 @@ void main(){
 		buzz(1, 12);
 		if (live()) duPlay("dash", .8, s * .4);
 	}
-	function duDodged({ type, perfect }) {
-		const D = duel, grab = type === "grab";
+	function duDodged({ type, move, perfect }) {
+		const D = duel, yellow = type === "dodge";
 		D.leanT = Math.max(D.leanT, .16);
 		D.grayTo = 0;
 		D.grayK = 30;
-		if (grab && !D.slips++ || D.tipT > 0) duTip("");
+		if (yellow && !D.slips++ || D.tipT > 0) duTip("");
 		if (!perfect) {
 			duWord(tr("duDodge"), 0, .42, .62, "#fff", .5);
 			buzz(2, 24);
@@ -28467,14 +28470,14 @@ void main(){
 		if (!REDUCED) D.czTo = .3;
 		duWord(tr("duDodgePerfect"), 0, .55, 1, "#ffe15a");
 		buzz(3, 18, 30, 60);
-		duSlow(grab ? .24 : .32, grab ? .5 : .3);
+		duSlow(yellow ? .24 : .32, yellow ? .5 : .3);
 		if (live()) {
 			duDuck(.16, .42);
 			duPlay("perfect", .8, 0, 1.18);
 		}
 		if (D.state === "open") {
 			stiff(8);
-			duSet$1(D.who.pose.slipped(grab, D.leanTo));
+			duSet$1(D.who.pose.slipped(caught$1(move), D.leanTo));
 			duKick$1(2, 2.5);
 		}
 	}
@@ -28778,11 +28781,11 @@ void main(){
 		duWord(tr("duTired"), 0, .2, .85, "#cfcdf3");
 		if (live()) duPlay("hurt", .8, 0, .8);
 	}
-	function duHurt({ move, side: s, type, through, chased }) {
+	function duHurt({ move, side: s, through, chased }) {
 		const D = duel, slam = big(move);
 		D.grayTo = 0;
 		D.grayK = 2.2;
-		if (type === "grab") {
+		if (caught$1(move)) {
 			duKnock(0, [
 				.5,
 				-.4,
@@ -29108,7 +29111,7 @@ void main(){
 			duEl.box.style.setProperty("--above", y ? `calc(${y}px + var(--lift,0px))` : null);
 		}
 	}
-	var duEl, duSet$1, duKick$1, duFist$1, stiff, big, pair, duTip, reds, on$1, duHeat, duSeen, duLagV;
+	var duEl, duSet$1, duKick$1, duFist$1, stiff, big, pair, caught$1, duTip, reds, on$1, duHeat, duSeen, duLagV;
 	var init_show = __esmMin((() => {
 		init_base();
 		init_actions();
@@ -29145,7 +29148,7 @@ void main(){
 		};
 		duSet$1 = (p) => duel.who.body.set(p), duKick$1 = (i, ...v) => duel.who.body.kick(i, ...v), duFist$1 = (i) => duel.who.body.fist(i), stiff = (w) => {
 			duel.who.body.rig.w = w;
-		}, big = (move) => duel.who.big.includes(move), pair = (move) => bothArms(attackOf(duel.s, move));
+		}, big = (move) => duel.who.big.includes(move), pair = (move) => bothArms(attackOf(duel.s, move)), caught$1 = (move) => !!attackOf(duel.s, move).grab;
 		duTip = (s, secs = 0) => {
 			duEl.tip.textContent = s;
 			duEl.tip.hidden = !s;
@@ -31238,7 +31241,7 @@ void main(){
 		if (!D.lean && Math.abs(D.trail) < .001) D.trail = 0;
 		if (game$9.busy) D.grayK = 12;
 		const K = b && attackOf(was, b.move), both = K && bothArms(K), mine = (i) => both || b && (b.side < 0 ? 0 : 1) === i;
-		if (!K || K.type !== "grab") D.grayTo = 0;
+		if (!K || K.type !== "dodge") D.grayTo = 0;
 		D.gray += (D.grayTo - D.gray) * (1 - Math.exp(-raw * D.grayK));
 		if (Math.abs(D.grayTo - D.gray) < .01) D.gray = D.grayTo;
 		setGray(D.gray);
@@ -34861,7 +34864,7 @@ void main(){
 			0
 		]);
 		const put = (part, m, arm = 0) => {
-			const on = arm && (part === "shield" ? D.glow[0] !== DU_TELL.grab : part !== "fore" || arm === 2 || look.two > .5) ? D.fist[arm - 1] : 0;
+			const on = arm && (part === "shield" ? D.glow[0] !== DU_TELL.dodge : part !== "fore" || arm === 2 || look.two > .5) ? D.fist[arm - 1] : 0;
 			gl.uniform4f(u.uTell, ...on ? D.glow[arm - 1] : [
 				0,
 				0,

@@ -37,7 +37,7 @@ export interface Fighter {
     windUp(move: string, side: Side): Pose14;
     swing(move: string, side: Side): Pose14;
     open: Pose14; shield: Pose14; opened: Pose14; broken: Pose14; beaten: Pose14; lost: Pose14; stand: Pose14; // stand: while a finisher plays
-    slipped(grab: boolean, lean: number): Pose14; // it fell through the empty spot after a perfect dodge
+    slipped(grab: boolean, lean: number): Pose14; // it fell through the empty spot after a perfect dodge. grab: it was one, not just any yellow attack
     charge?: Pose14; roar?: Pose14;              // phase 2 begins
   }; // a boss whose body changes in phase 2 makes these getters, as the Guardian does
   heft: Record<string, number>; // spring stiffness while winding up each attack

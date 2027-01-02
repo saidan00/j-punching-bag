@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { TUNING, attackOf, beaten, bothArms, canPunch, countHit, createDuel, finisherGate, guarding, halved, provoked, reduce, speedOf, startBeat, trainingRage } from './rules.ts';
 import { FOES } from './foes.ts';
 import { MODES } from './modes.ts';
-import type { BeatDef, Foe } from './foes.ts';
+import type { AttackDef, BeatDef, Foe } from './foes.ts';
 import type { Action, AttackId, DuelState } from './rules.ts';
 import type { CombatEvent, Hit, HitResolved } from './events.ts';
 
@@ -234,7 +234,7 @@ test('grab: neither parry nor guard stops it, a dodge does', () => {
   assert.equal(end(pending({ guard: true, press: 5 }, 'grab'))!.through, true);
   assert.equal(end(pending({}, 'grab'))!.through, undefined);
   const away = dodgeAt(pending({}, 'grab'), 9.98);
-  assert.deepEqual([resolved(away.events)!.result, away.state.status, away.state.wait], ['dodged', 'open', TUNING.dodge.perfectGrabRest]);
+  assert.deepEqual([resolved(away.events)!.result, away.state.status, away.state.wait], ['dodged', 'open', TUNING.dodge.perfectYellowRest]);
 });
 test('grab: its tell comes earlier; in phase 1 it only comes after some parries', () => {
   let r = { state: duel({ status: 'atk', seq: [{ move: 'grab', wind: 0.8, side: 1 }] }), events: [] as CombatEvent[] }, at = 0;
@@ -387,6 +387,15 @@ test('in phase 2 a grab that lands throws the player away, and nobody can do any
   assert.ok(!types(grab({ phase: 1 }).events).includes('thrown'));
   const dead = grab({ phase: 2, my: 5 }); assert.equal(dead.state.status, 'lose'); assert.ok(!types(dead.events).includes('thrown'));
 });
+test('a yellow attack that is no grab: only a dodge answers it, but it does not throw the player, count as a grab or need both arms', () => {
+  const G = FOES.guardian, foe: Foe = { ...G, attacks: { ...G.attacks, thrust: { ...G.attacks.grab, both: undefined, grab: undefined } }, combos: { ...G.combos, thrust: ['thrust'] }, teach2: ['thrust'] };
+  const thrust = (o: Partial<DuelState> = {}) => second({ ...pending({}, 'thrust'), foe, hp: 300, phase: 2, ...o }), hit = tick(guardAt(thrust(), 10).state, M.late + 0.001);
+  assert.deepEqual([resolved(hit.events)!.result, resolved(hit.events)!.through, hit.state.my], ['hit', true, TUNING.my - G.attacks.grab.dmg]);
+  assert.ok(hit.state.status !== 'throw' && !types(hit.events).includes('thrown'));
+  const away = dodgeAt(thrust(), 9.98); assert.deepEqual([resolved(away.events)!.result, away.state.wait], ['dodged', TUNING.dodge.perfectYellowRest]);
+  assert.equal(bothArms(attackOf(thrust(), 'thrust')), false);
+  const first = tick(second({ foe, wait: 0, made: 0, grabs: 0, status: 'idle' }), 0.01).state; assert.deepEqual([first.last, first.grabs], ['thrust', 0]);
+});
 test('phase 2 of boss 2: both arms strike, its quick hits are even, the twin hammers need both arms and a perfect parry', () => {
   for (const move of ['punch', 'hammer']) for (const last of [1, -1] as const) assert.equal(startBeat(second({ status: 'atk', side: last, seq: [{ move, wind: 1, side: 1 }] })).state.seq[0].side, last);
   const winds = FOES.guardian.combos.drum.slice(1).map(b => b[1]); assert.ok(winds.length > 1 && winds.every(w => w === winds[0]));
@@ -399,6 +408,7 @@ test('every sheet fits together: combos, pools and counterattacks name attacks t
     const name = (b: BeatDef) => typeof b === 'string' ? b : b[0];
     for (const b of [...Object.values(F.combos).flat(), ...[F.guard, F.guard.two].flatMap(g => g ? [g.counter, ...g.over ? [g.over] : []] : [])]) assert.ok(F.attacks[name(b)], name(b));
     for (const c of [...F.teach, ...F.pool1, ...F.pool2, ...F.teach2 ?? [], 'grab']) assert.ok(F.combos[c], c);
+    for (const a of Object.values(F.attacks) as AttackDef[]) assert.ok(!a.grab || a.type === 'dodge');
     for (const [id, a] of Object.entries(F.attacks)) assert.ok(a.wind + a.strike > (a.tell ?? TUNING.tell), id);
   }
 });

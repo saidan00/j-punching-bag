@@ -3,8 +3,8 @@
    A fight is given its sheet when it starts (createDuel) and keeps it to the end: the rules never ask which boss it is. Plain data only, the state of a fight is copied as it is. */
 import type { AttackType, Side } from './events.ts';
 
-/** st: stamina lost when guarding it, post: posture the boss loses when it is parried, tell: how long its tell comes before impact, TUNING.tell if left out. arm: in phase 1 always thrown by this arm; otherwise, and in phase 2, they take turns. both: thrown with both arms at once, as every grab is */
-export interface AttackDef { type: AttackType; wind: number; strike: number; dmg: number; st: number; post: number; tell?: number; arm?: Side; both?: true }
+/** st: stamina lost when guarding it, post: posture the boss loses when it is parried, tell: how long its tell comes before impact, TUNING.tell if left out. arm: in phase 1 always thrown by this arm; otherwise, and in phase 2, they take turns. both: thrown with both arms at once. grab: a hand that catches the player. It decides what follows a hit (throws) and when it may come (Foe.grab), not how it is answered: that is the type, always 'dodge' */
+export interface AttackDef { type: AttackType; wind: number; strike: number; dmg: number; st: number; post: number; tell?: number; arm?: Side; both?: true; grab?: true }
 export type AttackId = string;
 export type BeatDef = AttackId | readonly [AttackId, number]; // [attack, its own wind-up]
 
@@ -15,7 +15,7 @@ export interface Foe {
   combos: Readonly<Record<string, readonly BeatDef[]>>;
   teach: readonly string[]; pool1: readonly string[]; pool2: readonly string[]; // names of combos. teach: the first ones of the first round, in this order
   teach2?: readonly string[]; // the same as phase 2 opens, in every round: what is new comes first
-  throws?: number; // in phase 2 a grab that lands throws the player away: seconds until they are back on their feet in front of it. Nobody can do anything until then. Left out: it never throws
+  throws?: number; // in phase 2 an attack marked `grab` that lands throws the player away, any other yellow one just hurts: seconds until they are back on their feet in front of it. Nobody can do anything until then. Left out: it never throws
   grab: { after: number; from: number }; // phase 1 has no grab until the player has parried `after` times; then the first one comes as attack number `from` (counted from 0) or later. Phase 2 opens with one if it has not been seen yet
   repeat: number; // if it repeats the combo just used, redraw with this probability
   speed: { phase2: number; round: number; rounds: number };
@@ -38,7 +38,7 @@ const wooden: Foe = {
     jab: { type: 'fast', wind: 0.52, strike: 0.11, dmg: 9, st: 6, post: 15 },
     hook: { type: 'heavy', wind: 0.62, strike: 0.15, dmg: 14, st: 26, post: 20 },
     slam: { type: 'heavy', wind: 0.98, strike: 0.16, dmg: 24, st: 45, post: 30 },
-    grab: { type: 'grab', wind: 0.80, strike: 0.16, dmg: 22, st: 0, post: 0, tell: 0.42 },
+    grab: { type: 'dodge', wind: 0.80, strike: 0.16, dmg: 22, st: 0, post: 0, tell: 0.42, both: true, grab: true },
   },
   combos: {
     jab: ['jab'], slam: ['slam'], combo: ['jab', ['jab', 0.31], ['hook', 0.44]],
@@ -63,7 +63,7 @@ const guardian: Foe = {
     ram: { type: 'heavy', wind: 0.80, strike: 0.17, dmg: 20, st: 36, post: 17, arm: -1 },
     hammer: { type: 'heavy', wind: 1.15, strike: 0.16, dmg: 27, st: 48, post: 21, arm: 1 },
     twin: { type: 'heavy', wind: 1.05, strike: 0.17, dmg: 32, st: 56, post: 25, both: true }, // phase 2 only, the hardest hit of the fight
-    grab: { type: 'grab', wind: 0.88, strike: 0.17, dmg: 22, st: 0, post: 0, tell: 0.42 },
+    grab: { type: 'dodge', wind: 0.88, strike: 0.17, dmg: 22, st: 0, post: 0, tell: 0.42, both: true, grab: true },
   },
   combos: {
     punch: ['punch'], hammer: ['hammer'], pair: ['punch', ['sweep', 0.44]], roll: ['sweep', ['punch', 0.40], ['hammer', 0.86]],

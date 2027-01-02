@@ -1,7 +1,7 @@
 /* ───── Fight rules ─────
    Pure: no drawing, no sound, no clock reads. reduce(state, action, rng) returns the new state and the events.
-   Every attack is quick ('fast'), heavy or a grab, and each has a right answer:
-     boss attacks   quick: parry, or guard at a small price. Heavy: only a perfect parry, a press a little off is just a guard, which costs a lot of stamina; a dodge does not help, it follows the player. Grab: only a dodge works. A dodge takes no posture and leaves the player open for a moment
+   Every attack is quick ('fast'), heavy or dodge-only ('dodge'), and each has a right answer:
+     boss attacks   quick: parry, or guard at a small price. Heavy: only a perfect parry, a press a little off is just a guard, which costs a lot of stamina; a dodge does not help, it follows the player. Dodge-only, a grab for example: no guard and no parry stops it. A dodge takes no posture and leaves the player open for a moment
      boss attacks   a punch never stops an attack that has begun
      boss guards    a boss with guard.deflect throws back every punch while the guard is still going up. After that heavy pushes it open; quick hits bounce off, and too many of them get a fast counterattack. A boss may attack by itself when nobody opened it in time
      throw          a boss with throws picks up a player its grab has caught, in phase 2. Until they are back nothing counts: no button, no hit, no attack, no stamina
@@ -22,12 +22,12 @@ export const TUNING = {
   dodge: {
     evade: 0.30, recover: 0.15, // out of reach, then back in place but not able to guard yet
     st: 22, hype: 4, perfectHype: 18,
-    rest: 0.62, perfectRest: 0.95, grabRest: 1, perfectGrabRest: 1.6, // flank open afterwards
+    rest: 0.62, perfectRest: 0.95, yellowRest: 1, perfectYellowRest: 1.6, // flank open afterwards. yellow: after an attack that only a dodge answers
   },
   rest: { parry: 0.95, perfect: 1.25, block: 0.62, hurt: 0.5 }, // flank open after a combo
   wait: { land: 1.1, again: 1, stag: 0.8, guard: 0.12, rage: 0.5, thrown: 0.55, idle: [0.45, 1] as const, idlePhase2: 0.65 },
   parry: { hype: 13, perfectHype: 24, st: 18, perfectSt: 40, perfectPost: 1.7, maxHype: 99 },
-  block: { chip: { fast: 0.06, heavy: 0.2, grab: 1 } as Record<AttackType, number>, stun: 1, tiredHype: 0.6 }, // chip: part of the damage that still gets through a guard
+  block: { chip: { fast: 0.06, heavy: 0.2, dodge: 1 } as Record<AttackType, number>, stun: 1, tiredHype: 0.6 }, // chip: part of the damage that still gets through a guard
   hurt: { stunned: 1.3, hype: 0.45, post: 12 },
   stagger: { at: 100, time: 3, hype: 15 },
   punch: {
@@ -99,7 +99,7 @@ export const offBalance = (s: DuelState): boolean => s.clk - s.dodge < TUNING.do
 /** The guard is up and in place, so it stops a quick or heavy attack */
 export const guarding = (s: DuelState): boolean => (s.guard || s.hold > 0) && !offBalance(s) && (s.press > s.punched && !s.spam || s.clk - s.punched >= TUNING.punchDrops);
 export const attackOf = (s: DuelState, move: AttackId): AttackDef => s.foe.attacks[move];
-export const bothArms = (K: AttackDef): boolean => K.type === 'grab' || !!K.both;
+export const bothArms = (K: AttackDef): boolean => !!K.both;
 export const tellOf = (s: DuelState, move: AttackId): number => attackOf(s, move).tell ?? TUNING.tell;
 
 /** What a punch costs in stamina right now */
@@ -150,7 +150,7 @@ function beat(s: DuelState, out: Out) {
 /** Enter beat s.bi right away, without picking an attack. For the tutorial card and tests */
 export function startBeat(state: DuelState): Step { const s = { ...state }, events: Out = []; beat(s, events); return { state: s, events } }
 
-const isGrab = (s: DuelState, combo: string) => !!s.foe.combos[combo]?.some(b => attackOf(s, typeof b === 'string' ? b : b[0]).type === 'grab');
+const isGrab = (s: DuelState, combo: string) => !!s.foe.combos[combo]?.some(b => attackOf(s, typeof b === 'string' ? b : b[0]).grab);
 
 function attack(s: DuelState, rng: Rng, out: Out) {
   const F = s.foe, G = F.grab, pool = s.phase > 1 ? F.pool2 : s.grabs ? [...F.pool1, 'grab'] : F.pool1;
@@ -236,21 +236,21 @@ function block(s: DuelState, move: AttackId, side: Side, out: Out, missed?: 'ear
 
 /** The player leaned out of the way. The dodge that just worked is used up: a perfect one lets the player act again at once */
 function dodged(s: DuelState, move: AttackId, side: Side, perfect: boolean, out: Out) {
-  const D = TUNING.dodge, grab = attackOf(s, move).type === 'grab';
+  const D = TUNING.dodge, yellow = attackOf(s, move).type === 'dodge';
   s.hype = Math.min(TUNING.parry.maxHype, s.hype + (perfect ? D.perfectHype : D.hype)); s.quiet = 0;
   if (perfect) s.dodge = -9;
   out.push(bossHit(s, move, side, { result: 'dodged', damage: 0, posture: 0, kill: false, perfect }), { type: 'hype', data: { level: perfect ? 3 : 2 } });
-  next(s, grab ? perfect ? D.perfectGrabRest : D.grabRest : perfect ? D.perfectRest : D.rest, out);
+  next(s, yellow ? perfect ? D.perfectYellowRest : D.yellowRest : perfect ? D.perfectRest : D.rest, out);
 }
 
-/** wrong: the player did something, but it is no answer to this attack. 'through': guarded a grab, 'chased': dodged a heavy attack */
+/** wrong: the player did something, but it is no answer to this attack. 'through': guarded a dodge-only attack, 'chased': dodged a heavy attack */
 function hurt(s: DuelState, move: AttackId, side: Side, out: Out, wrong?: 'through' | 'chased' | false) {
   const dmg = attackOf(s, move).dmg * (s.stun > 0 ? TUNING.hurt.stunned : 1), post = Math.max(0, s.post - TUNING.hurt.post);
   const posture = post - s.post;
   s.my -= dmg; s.hype *= TUNING.hurt.hype; s.quiet = 0; s.post = post;
   out.push(bossHit(s, move, side, { result: 'hit', damage: dmg, posture, kill: s.my <= 0, ...wrong ? { [wrong]: true } : {} }));
   if (s.my <= 0) lose(s, out);
-  else if (s.phase > 1 && s.foe.throws && attackOf(s, move).type === 'grab') { // the rest of the string is dropped
+  else if (s.phase > 1 && s.foe.throws && attackOf(s, move).grab) { // the rest of the string is dropped
     go(s, 'throw'); s.wait = s.foe.throws; s.guard = false; s.hold = 0;
     out.push({ type: 'thrown', data: { time: s.wait } });
   } else next(s, TUNING.rest.hurt, out);
@@ -261,7 +261,7 @@ function resolve(s: DuelState, over: boolean, out: Out) {
   const { move, side, at } = s.hit!, d = at - s.press, M = s.mode, away = at - s.dodge; // positive d, away: pressed early
   const type = attackOf(s, move).type, heavy = type === 'heavy', leaned = away <= TUNING.dodge.evade && away >= -M.late;
   if (leaned && !heavy) { s.hit = null; dodged(s, move, side, Math.abs(away - M.dodge.perfectAt) <= M.dodge.perfect, out); return }
-  if (type === 'grab') { // the hands come around any guard
+  if (type === 'dodge') { // no guard stops it
     if (over) { s.hit = null; hurt(s, move, side, out, (s.guard || s.hold > 0 || d <= M.early) && 'through') }
     return;
   }

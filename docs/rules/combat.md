@@ -11,13 +11,13 @@ Every tell has one right answer, and no single button can be mashed to survive. 
 
 ## Attack types
 
-Every attack is `fast`, `heavy` or `grab`. A player's move is heavy when its `KINDS` entry has `type:'heavy'`, quick otherwise.
+Every attack is `fast`, `heavy` or `dodge`. A player's move is heavy when its `KINDS` entry has `type:'heavy'`, quick otherwise.
 
 | Boss attack | Tell | Parry | Guard | Dodge | Best answer |
 |---|---|---|---|---|---|
 | Quick | ★ blue | Yes, normal or perfect | Costs almost nothing | Works, but the next hit of a string lands | Parry |
 | Heavy | ★ red, bigger, lower sound | Only a **perfect** one (`perfectHeavy`). A little off counts as a guard: `blocked` with `missed: 'early'` or `'late'` | Costs a lot of stamina | ★ **Never works**, the fist follows the player: `hit` with `chased` | Perfect parry |
-| Dodge-only (`grab`) | ★ yellow, "!", gray screen, comes earlier because the player has to change buttons | Never | Never: `hit` with `through` | The only answer | Dodge |
+| Dodge-only (`dodge`) | ★ yellow, "!", gray screen, comes earlier because the player has to change buttons | Never | Never: `hit` with `through` | The only answer | Dodge |
 
 | The player hits | While the boss | Result |
 |---|---|---|
@@ -30,7 +30,7 @@ Every attack is `fast`, `heavy` or `grab`. A player's move is heavy when its `KI
 
 **Why red cannot be dodged** (★ 2027-01-02): without it, a bot that dodged everything won every fight. Red and yellow are now opposites, blue takes both.
 
-**Yellow is not a grab, it is "dodge, no guard helps"** (★ 2027-01-02). The bosses in the game have it only on their grabs, hence the name of the type; the [thrust of boss 3](../bosses/swordsman/moves.md#thrust-đâm) will have it too.
+**Yellow is not a grab, it is "dodge, no guard helps"** (★ 2027-01-02). The type `dodge` says only how an attack is answered. That it catches the player is a mark of its own, `grab` in the sheet: only such an attack can [throw](#the-boss) the player, and `grab.after` holds back the first one. Both bosses in the game have yellow only on their grabs; the [thrust of boss 3](../bosses/swordsman/moves.md#thrust-đâm) will have it without the mark.
 
 ## The player's numbers
 
@@ -81,7 +81,7 @@ Measured 2027-01-03 with the rules alone, 600 fights against boss 1 and 400 agai
 
 - **Posture** fills with parries and hits, and drains when nothing happens. Full, it breaks: the boss is helpless for `stagger.time` and takes much more damage. Its bar runs out to show the time left.
 - **Two phases.** At `phase2At` it roars, gets faster and uses longer strings (`pool2`). A boss may open the phase with what is new, in a fixed order (`teach2`), in every round.
-- **The throw** (`throws`, only boss 2 in phase 2): a grab that lands ends the string and throws the player away. Until they are back the fight stands still for both: no punch, dodge or guard, no damage, no stamina back. A guard button held all that time works again on return. The boss waits `wait.thrown` longer before it attacks.
+- **The throw** (`throws`, only boss 2 in phase 2): an attack marked `grab` that lands ends the string and throws the player away. Until they are back the fight stands still for both: no punch, dodge or guard, no damage, no stamina back. A guard button held all that time works again on return. The boss waits `wait.thrown` longer before it attacks.
 - **Gradual teaching.** Boss 1 grabs only after some parries or as phase 2 opens (`grab`), chains a grab after a quick punch only in phase 2, and guards only twice, in phase 2 (`guard.at`). Breaking a guard is taught by boss 2, feints by boss 3.
 - **Boss 2 makes the player choose the attack.** It guards all through phase 1, after every one or two strings (`guard.every`). ★ **While the shield is still going up it deflects every punch** (2027-01-02), so hammering on blindly is punished and waiting a moment is rewarded; both rings of the drum are lit that long. After that a heavy hit opens it for the longest rest of the fight, two quick ones bring a counterattack (`guard.counter`), and doing nothing brings a heavy one (`guard.over`). In phase 2 it guards once or twice (`guard.at`) with the halves of the drum: the same rules, deflecting included, other answers (`guard.two`). Its armor takes the edge off quick hits everywhere (`quick`).
 
