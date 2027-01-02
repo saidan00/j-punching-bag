@@ -17,7 +17,7 @@ Every attack is `fast`, `heavy` or `grab`. A player's move is heavy when its `KI
 |---|---|---|---|---|---|
 | Quick | ★ blue | Yes, normal or perfect | Costs almost nothing | Works, but the next hit of a string lands | Parry |
 | Heavy | ★ red, bigger, lower sound | Only a **perfect** one (`perfectHeavy`). A little off counts as a guard: `blocked` with `missed: 'early'` or `'late'` | Costs a lot of stamina | ★ **Never works**, the fist follows the player: `hit` with `chased` | Perfect parry |
-| Grab | ★ yellow, "!", gray screen, comes earlier because the player has to change buttons | Never | Never: `hit` with `through` | The only answer | Dodge |
+| Dodge-only (`grab`) | ★ yellow, "!", gray screen, comes earlier because the player has to change buttons | Never | Never: `hit` with `through` | The only answer | Dodge |
 
 | The player hits | While the boss | Result |
 |---|---|---|
@@ -29,6 +29,8 @@ Every attack is `fast`, `heavy` or `grab`. A player's move is heavy when its `KI
 ★ **These three colors belong to attack types** on every boss, and nothing else flashes. An element shows in the body, the arena and the sparks.
 
 **Why red cannot be dodged** (★ 2027-01-02): without it, a bot that dodged everything won every fight. Red and yellow are now opposites, blue takes both.
+
+**Yellow is not a grab, it is "dodge, no guard helps"** (★ 2027-01-02). The bosses in the game have it only on their grabs, hence the name of the type; the [thrust of boss 3](../bosses/swordsman/moves.md#thrust-đâm) will have it too.
 
 ## The player's numbers
 

@@ -30,11 +30,11 @@ These mean the same thing on every boss.
 |---|---|---|
 | ★ **Blue** flash, `rgb(.16, .52, 1)` | Quick attack | Parry or guard |
 | ★ **Red** flash, `rgb(1, .10, .05)`, bigger, lower warning sound | Heavy attack | Perfect parry. Guard at a high cost. ★ Never a dodge: it follows the player |
-| ★ **Yellow** flash, `rgb(1, .80, .06)`, with an exclamation mark and a **gray screen** | Grab | Dodge only |
+| ★ **Yellow** flash, `rgb(1, .80, .06)`, with an exclamation mark and a **gray screen** | ★ An attack that no guard stops: a grab, a thrust (2027-01-02) | Dodge only |
 
 - ★ **Only these three colors flash.** An element shows in the body, the arena and the sparks, and glows steadily. It may have any color as long as it does not flash.
 - **Never by color alone.** Each type also has its own pose, sound and size.
-- ★ **Gray means dodge.** Nothing else may gray the screen.
+- ★ **Yellow and gray mean dodge,** whatever the attack is, not only a grab (2027-01-02). Nothing else may gray the screen.
 - ★ **The face stays free.** No bar, hint, word, fist or glow may cover it: the player reads the eyes and the hands. ★ Two exceptions: the raised shield of the Guardian covers part of its chin, and the hat of the Fire Swordsman its forehead and the very top of its eyes.
 - ★ **Left and right are the boss's own.** Its left hand is on the right of the screen. Say "its left" in every document, label and order.
 - ★ **A dodge moves the player, not the boss.**

@@ -31,11 +31,16 @@ const tail=(x:number,y:number,z:number)=>{const t=clamp(x/1.12,0,1),cy=.085*Math
 const flame=(x:number,y:number,z:number)=>{const t=clamp(y,0,1),r=.205*Math.pow(Math.sin(Math.PI*Math.pow(t*.94+.06,.52)),.9)*(1-.25*t)+.004;return Math.max((Math.hypot(x-.20*t*t,z*1.15)-r)*.62,y-1,-y-.02)};
 const up=(x:number,y:number,z:number)=>smin(ell(x,y,z,0,0,0,.155,.150,.150),tube(x,y,z,0,.50,.140,.135),.04);
 const fist=(x:number,y:number,z:number)=>{const k=.86;x/=k;y/=k;z=(z-.69)/k+.69;let f=smax(smax(Math.abs(x)-.150,Math.abs(y)-.125,.07),Math.abs(z-.66)-.105,.07);for(let i=0;i<4;i++){const a=-.114+i*.076;f=smin(f,cap(x,y,z,[a,.085,.745],[a,-.060,.790],.047,.043),.014)}return smin(f,cap(x,y,z,[-.145,-.01,.63],[-.077,-.093,.734],.050,.043),.018)*k};
+const wrist=(x:number,y:number,z:number)=>tube(x,y,z,.20,.62,.090,.078);
+// The left hand open, for the grab. The palm faces down (-y), the thumb is at -x
+const claw=(x:number,y:number,z:number)=>{const d=wrist(x,y,z),q=.86;x/=q;y/=q;z=(z-.69)/q+.69;let f=smax(smax(Math.abs(x)-.140,Math.abs(y)-.060,.06),Math.abs(z-.66)-.105,.06);const finger=(a:number[],b:number[],c:number[],r:number)=>{f=smin(f,Math.min(cap(x,y,z,a,b,r,r*.92),cap(x,y,z,b,c,r*.92,r*.66)),.022)};
+  for(let i=0;i<4;i++){const u=-.110+i*.073,l=i===0||i===3?-.03:0;finger([u,.005,.74],[u*1.75,.015,.93+l],[u*2.10,-.085,1.07+l],.042)}finger([-.11,-.02,.60],[-.24,-.035,.72],[-.275,-.100,.84],.047);return Math.min(d,f*q)};
 const fore=(x:number,y:number,z:number)=>Math.min(tube(x,y,z,.20,.62,.090,.078),fist(x,y,z)); // wrapped wrist and fist
 const sleeve=(x:number,y:number,z:number)=>{const t=clamp((z+.08)/.48,0,1);return smax(ell(x,y+.055*t,0,0,0,0,lerp(.145,.185,t),lerp(.145,.245,t),9),Math.abs(z-.16)-.24,.02)};
 const bow=(y:number)=>.11*Math.pow(clamp((y-.2)/1.85,0,1),2);
-const sword=(x:number,y:number,z:number)=>{const c=bow(y),w=.046*clamp((2.05-y)/.16,.05,1);
-  const bl=Math.max((Math.abs(x-c-.5*(.046-w))-w)*.9,Math.abs(z)-.015,.2-y,y-2.05);return Math.min(bl,smax((Math.hypot(x/.118,z/.082)-1)*.082,Math.abs(y-.205)-.020,.008),smax(Math.hypot(x,z*1.25)-.036,Math.abs(y-.01)-.20,.01),smax(Math.hypot(x,z*1.1)-.045,Math.abs(y+.205)-.022,.01))};
+const drawn=(end:number)=>(x:number,y:number,z:number)=>{const c=bow(y),w=.046*clamp((2.05-y)/.16,.05,1);
+  const bl=Math.max((Math.abs(x-c-.5*(.046-w))-w)*.9,Math.abs(z)-.015,.2-y,y-end);return Math.min(bl,smax((Math.hypot(x/.118,z/.082)-1)*.082,Math.abs(y-.205)-.020,.008),smax(Math.hypot(x,z*1.25)-.036,Math.abs(y-.01)-.20,.01),smax(Math.hypot(x,z*1.1)-.045,Math.abs(y+.205)-.022,.01))};
+const sword=drawn(2.05); // the others are partly in the sheath: only what is outside
 const sheath=(x:number,y:number,z:number)=>{const c=bow(y+.2);let d=smax(Math.hypot(x-c,z*1.5)-.058,Math.abs(y-.90)-.90,.02);d=Math.min(d,smax(Math.hypot(x-c,z*1.45)-.068,Math.abs(y-.035)-.035,.01),smax(Math.hypot(x-c,z*1.45)-.066,Math.abs(y-.16)-.030,.01));return Math.min(d,smax(Math.hypot(x-c,z*1.45)-.068,Math.abs(y-1.74)-.07,.02))};
 // under the hat, phase 2: a head of coal, a smooth plate narrowing to the chin
 // The plate has a keel, the jaw narrows to a V; around the neck what is left of the collar, open in front
@@ -47,4 +52,6 @@ export const PARTS:Record<string,()=>ReturnType<typeof netData>>={
   torso:()=>netData(torso,[-.52,-.50,-.34],[.52,.82,.34],.0115),skirt:()=>netData(skirt,[-.80,-2.66,-.70],[.80,.04,.70],.0155),knot:()=>netData(knot,[-.24,-1.20,-.62],[.24,-.24,-.18],.010),
   head:()=>netData(head,[-.22,-.24,-.23],[.22,.28,.23],.012),wrap:()=>netData(wrap,[-.32,-.48,-.30],[.32,.06,.32],.0095),hat:()=>netData(hat,[-.80,-.06,-.80],[.80,.52,.80],.0125),
   tail:()=>netData(tail,[-.03,-.28,-.14],[1.16,.30,.14],.010),flame:()=>netData(flame,[-.26,-.05,-.24],[.42,1.03,.24],.016),up:()=>netData(up,[-.19,-.19,-.19],[.19,.19,.62],.012),fore:()=>netData(fore,[-.19,-.19,.16],[.19,.19,.86],.0105),sleeve:()=>netData(sleeve,[-.24,-.36,-.14],[.24,.24,.44],.0105),
-  sword:()=>netData(sword,[-.15,-.26,-.09],[.24,2.09,.09],.0085),sheath:()=>netData(sheath,[-.09,-.04,-.08],[.22,1.85,.08],.0095),coal:()=>netData(coal,[-.29,-.47,-.30],[.29,.30,.28],.0095)};
+  sword:()=>netData(sword,[-.15,-.26,-.09],[.24,2.09,.09],.0085),sheath:()=>netData(sheath,[-.09,-.04,-.08],[.22,1.85,.08],.0095),coal:()=>netData(coal,[-.29,-.47,-.30],[.29,.30,.28],.0095),
+  claw:()=>netData(claw,[-.34,-.19,.16],[.32,.16,1.10],.0105),wrist:()=>netData(wrist,[-.12,-.12,.16],[.12,.12,.66],.0105),fist:()=>netData(fist,[-.19,-.19,.48],[.19,.19,.86],.0105),
+  sword0:()=>netData(drawn(.22),[-.15,-.26,-.09],[.24,.30,.09],.0085),sword1:()=>netData(drawn(.45),[-.15,-.26,-.09],[.24,.50,.09],.0085),sword2:()=>netData(drawn(.80),[-.15,-.26,-.09],[.24,.85,.09],.0085)};
